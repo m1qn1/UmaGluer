@@ -4,6 +4,8 @@ import { h } from '../ui/dom.ts'
 import { starDisplay } from '../ui/stars.ts'
 import { g1Bonus, SHARED_G1_POINTS, targetAffinities, targetAffinity } from './affinity.ts'
 import { type Catalog, characterLabel, characterOf, traineeText, whiteSparkName } from './catalog.ts'
+import { type FilterContext, isHidden, loadFilters, saveFilters } from './filters.ts'
+import { openFiltersDialog } from './filters-dialog.ts'
 import { openVeteranForm } from './form.ts'
 import {
   BLUE_SPARKS,
@@ -20,12 +22,31 @@ import {
 } from './model.ts'
 import { openTargetsDialog } from './targets.ts'
 
-export function mountVeterans(listPane: HTMLElement, detailPane: HTMLElement, catalog: Catalog) {
+export interface VeteransOptions {
+  /** Called with the number of active filters on mount and whenever filters change. */
+  onFiltersChange?: (activeCount: number) => void
+}
+
+export function mountVeterans(
+  listPane: HTMLElement,
+  detailPane: HTMLElement,
+  catalog: Catalog,
+  options: VeteransOptions = {},
+) {
   let veterans = loadVeterans()
   let targets = loadTargets()
+  let filters = loadFilters()
   let selectedId: string | null = veterans[0]?.id ?? null
   let saveFailed = false
   const charOf = (traineeId: number) => characterOf(catalog, traineeId)
+  const filterContext: FilterContext = {
+    // The same score the list shows: best over the targets, or the G1 bonus alone.
+    affinity: (v, includeTargets) =>
+      (includeTargets ? targetAffinities(catalog.affinity, charOf, v, targets)[0]?.total : undefined) ??
+      g1Bonus(v).total,
+  }
+  /** Veterans not hidden by the active filters. */
+  let visible: Veteran[] = []
 
   function update(next: Veteran[], select: string | null) {
     veterans = next
@@ -35,13 +56,16 @@ export function mountVeterans(listPane: HTMLElement, detailPane: HTMLElement, ca
   }
 
   function render() {
+    visible = veterans.filter((v) => !isHidden(v, filters, filterContext))
+    // Hidden veterans can't stay selected; fall back to the first one still listed.
+    if (!visible.some((v) => v.id === selectedId)) selectedId = visible[0]?.id ?? null
     renderList()
     renderDetail()
   }
 
   function renderList() {
     const notice = saveFailed
-      ? h('p', { class: 'notice', role: 'status' }, "This browser blocked saving, so veterans will be lost on reload.")
+      ? h('p', { class: 'notice', role: 'status' }, "This browser blocked saving, so changes will be lost on reload.")
       : null
     if (!veterans.length) {
       listPane.replaceChildren(
@@ -50,11 +74,28 @@ export function mountVeterans(listPane: HTMLElement, detailPane: HTMLElement, ca
       )
       return
     }
+    const hiddenCount = veterans.length - visible.length
+    const filterNotice = hiddenCount
+      ? h(
+          'p',
+          { class: 'filter-notice', role: 'status' },
+          `${hiddenCount} of ${veterans.length} hidden by active filters`,
+        )
+      : null
+    if (!visible.length) {
+      listPane.replaceChildren(
+        filterNotice ?? '',
+        h('p', { class: 'empty' }, 'Every veteran passes the active filters, so all are hidden.'),
+        notice ?? '',
+      )
+      return
+    }
     listPane.replaceChildren(
+      filterNotice ?? '',
       h(
         'ul',
         { class: 'vet-list' },
-        ...veterans.map((v) => {
+        ...visible.map((v) => {
           const t = traineeText(catalog, v.traineeId)
           return h(
             'li',
@@ -91,7 +132,7 @@ export function mountVeterans(listPane: HTMLElement, detailPane: HTMLElement, ca
     const v = veterans.find((x) => x.id === selectedId)
     if (!v) {
       detailPane.replaceChildren(
-        h('p', { class: 'empty' }, veterans.length ? 'Select a veteran to see its sparks.' : ''),
+        h('p', { class: 'empty' }, visible.length ? 'Select a veteran to see its sparks.' : ''),
       )
       return
     }
@@ -271,10 +312,21 @@ export function mountVeterans(listPane: HTMLElement, detailPane: HTMLElement, ca
     })
   }
 
+  function openFilters() {
+    openFiltersDialog(catalog, filters, targets.length > 0, (next) => {
+      filters = next
+      saveFailed = !saveFilters(filters) || saveFailed
+      options.onFiltersChange?.(filters.filter((f) => f.active).length)
+      render()
+    })
+  }
+
   render()
+  options.onFiltersChange?.(filters.filter((f) => f.active).length)
   return {
     openForm: () => openVeteranForm(catalog, (v) => update([...veterans, v], v.id)),
     openTargets,
+    openFilters,
   }
 }
 

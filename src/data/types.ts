@@ -92,9 +92,20 @@ export interface G1Race {
   career: CareerSlot[]
 }
 
+/**
+ * A group of characters with a real-life connection (same stable, rivals, …). Each group
+ * that contains every character in a pairing adds its points to that pairing's affinity.
+ */
+export interface AffinityGroup {
+  id: number
+  points: number
+  /** Character ids (Trainee.characterId), at least two. */
+  characters: number[]
+}
+
 export interface DataMeta {
   source: string
   sourceUrl: string
   syncedAt: string
-  counts: { trainees: number; skills: number; g1Races: number }
+  counts: { trainees: number; skills: number; g1Races: number; affinityGroups: number }
 }

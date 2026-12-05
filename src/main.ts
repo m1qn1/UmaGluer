@@ -6,19 +6,21 @@ import { mountVeterans } from './veterans/view.ts'
 const app = document.querySelector<HTMLDivElement>('#app')!
 
 const addButton = h('button', { type: 'button', class: 'btn-primary', disabled: true }, '+ Add veteran')
+const targetsButton = h('button', { type: 'button', class: 'btn-ghost', disabled: true }, 'Target trainees')
 const listPane = h('aside', { class: 'list-pane', 'aria-label': 'Veterans' }, h('p', { class: 'empty' }, 'Loading game data…'))
 const detailPane = h('section', { class: 'detail-pane', 'aria-label': 'Veteran details' })
 
 app.replaceChildren(
-  h('header', { class: 'topbar' }, addButton),
+  h('header', { class: 'topbar' }, targetsButton, addButton),
   h('main', { class: 'layout' }, listPane, detailPane),
 )
 
 loadCatalog()
   .then((catalog) => {
     const veterans = mountVeterans(listPane, detailPane, catalog)
-    addButton.disabled = false
+    addButton.disabled = targetsButton.disabled = false
     addButton.addEventListener('click', veterans.openForm)
+    targetsButton.addEventListener('click', veterans.openTargets)
   })
   .catch((err: unknown) => {
     listPane.replaceChildren(

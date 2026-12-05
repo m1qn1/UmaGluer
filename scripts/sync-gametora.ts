@@ -1,4 +1,4 @@
-// Pulls global-server trainees, skills and G1 races from GameTora and writes
+// Pulls global-server trainees, skills, G1 races and affinity groups from GameTora and writes
 // them to src/data/generated/ in our own format.
 //
 //   node scripts/sync-gametora.ts
@@ -17,6 +17,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type {
+  AffinityGroup,
   Aptitudes,
   AptitudeGrade,
   CareerSlot,
@@ -34,7 +35,15 @@ const STATE_FILE = join(CACHE_DIR, 'state.json')
 
 const BASE = 'https://gametora.com'
 const MANIFEST_URL = `${BASE}/data/manifests/umamusume.json`
-const SOURCE_KEYS = ['character-cards', 'skills', 'races', 'race_instances'] as const
+const SOURCE_KEYS = [
+  'character-cards',
+  'skills',
+  'races',
+  'race_instances',
+  // Global-server copies (GameTora's compatibility tool reads these for the en server).
+  'en/db-files/succession_relation',
+  'en/db-files/succession_relation_member',
+] as const
 type SourceKey = (typeof SOURCE_KEYS)[number]
 
 const USER_AGENT = process.env.SYNC_USER_AGENT || 'umagluer'
@@ -92,14 +101,16 @@ async function fetchJson(url: string): Promise<unknown> {
 }
 
 async function loadSource(key: SourceKey, hash: string): Promise<unknown> {
-  const file = join(CACHE_DIR, `${key}.${hash}.json`)
+  // Some keys are paths; keep the cache flat.
+  const cacheKey = key.replaceAll('/', '__')
+  const file = join(CACHE_DIR, `${cacheKey}.${hash}.json`)
   if (existsSync(file)) return JSON.parse(await readFile(file, 'utf8'))
 
   console.log(`Fetching ${key} (${hash})`)
   const data = await fetchJson(`${BASE}/data/umamusume/${key}.${hash}.json`)
   // Drop older copies of this file, then cache the new one.
   for (const name of await readdir(CACHE_DIR)) {
-    if (name.startsWith(`${key}.`) && name !== `${key}.${hash}.json`) await rm(join(CACHE_DIR, name))
+    if (name.startsWith(`${cacheKey}.`) && name !== `${cacheKey}.${hash}.json`) await rm(join(CACHE_DIR, name))
   }
   await writeFile(file, JSON.stringify(data))
   return data
@@ -162,6 +173,16 @@ interface RawRaceInstance {
   year: number
   month: number
   half: number
+}
+
+interface RawRelation {
+  relation_type: number
+  relation_point: number
+}
+
+interface RawRelationMember {
+  relation_type: number
+  chara_id: number
 }
 
 // ---------------------------------------------------------------- transforms
@@ -309,9 +330,31 @@ function buildG1Races(raw: RawRace[], instances: RawRaceInstance[]): G1Race[] {
   return out.sort((a, b) => order(a) - order(b) || a.id - b.id)
 }
 
+/** Affinity groups with at least two characters (a lone member can never pair up). */
+function buildAffinityGroups(relations: RawRelation[], members: RawRelationMember[]): AffinityGroup[] {
+  const byType = new Map<number, Set<number>>()
+  for (const m of members) {
+    if (typeof m.relation_type !== 'number' || typeof m.chara_id !== 'number') {
+      throw new Error('Bad affinity member entry')
+    }
+    const set = byType.get(m.relation_type) ?? new Set()
+    set.add(m.chara_id)
+    byType.set(m.relation_type, set)
+  }
+  const out: AffinityGroup[] = []
+  for (const r of relations) {
+    if (typeof r.relation_type !== 'number' || typeof r.relation_point !== 'number') {
+      throw new Error('Bad affinity group entry')
+    }
+    const characters = [...(byType.get(r.relation_type) ?? [])].sort((a, b) => a - b)
+    if (characters.length >= 2) out.push({ id: r.relation_type, points: r.relation_point, characters })
+  }
+  return out.sort((a, b) => a.id - b.id)
+}
+
 // ---------------------------------------------------------------- checks
 
-const MINIMUMS = { trainees: 50, skills: 300, g1Races: 20 }
+const MINIMUMS = { trainees: 50, skills: 300, g1Races: 20, affinityGroups: 500 }
 
 function checkCounts(next: DataMeta['counts'], previous: DataMeta['counts'] | undefined) {
   for (const [name, min] of Object.entries(MINIMUMS) as [keyof typeof MINIMUMS, number][]) {
@@ -364,14 +407,20 @@ async function main() {
     return
   }
 
-  const [cards, rawSkills, races, instances] = await Promise.all(
+  const [cards, rawSkills, races, instances, relations, relationMembers] = await Promise.all(
     SOURCE_KEYS.map(async (k) => asArray(await loadSource(k, hashes[k]), k)),
   )
 
   const skills = buildSkills(rawSkills as RawSkill[])
   const trainees = buildTrainees(cards as RawCard[], new Set(skills.map((s) => s.id)))
   const g1Races = buildG1Races(races as RawRace[], instances as RawRaceInstance[])
-  const counts = { trainees: trainees.length, skills: skills.length, g1Races: g1Races.length }
+  const affinityGroups = buildAffinityGroups(relations as RawRelation[], relationMembers as RawRelationMember[])
+  const counts = {
+    trainees: trainees.length,
+    skills: skills.length,
+    g1Races: g1Races.length,
+    affinityGroups: affinityGroups.length,
+  }
 
   const metaFile = join(OUT_DIR, 'meta.json')
   const previousMeta = await readJson<DataMeta>(metaFile)
@@ -381,6 +430,7 @@ async function main() {
     (await writeIfChanged(join(OUT_DIR, 'trainees.json'), trainees)) && 'trainees',
     (await writeIfChanged(join(OUT_DIR, 'skills.json'), skills)) && 'skills',
     (await writeIfChanged(join(OUT_DIR, 'g1-races.json'), g1Races)) && 'G1 races',
+    (await writeIfChanged(join(OUT_DIR, 'affinity.json'), affinityGroups)) && 'affinity groups',
   ].filter(Boolean)
 
   if (changed.length || !previousMeta) {
@@ -396,7 +446,8 @@ async function main() {
   await writeFile(STATE_FILE, JSON.stringify({ hashes }, null, 2))
 
   const summary = changed.length
-    ? `Updated ${changed.join(', ')}: ${counts.trainees} trainees, ${counts.skills} skills, ${counts.g1Races} G1 races.`
+    ? `Updated ${changed.join(', ')}: ${counts.trainees} trainees, ${counts.skills} skills, ` +
+      `${counts.g1Races} G1 races, ${counts.affinityGroups} affinity groups.`
     : 'GameTora files changed, but the global data is the same; nothing to commit.'
   console.log(summary)
   if (process.env.GITHUB_STEP_SUMMARY) {

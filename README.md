@@ -2,14 +2,14 @@
 
 ## Game data
 
-`src/data/generated/` holds global-server trainees, skills and G1 races, pulled from
+`src/data/generated/` holds global-server trainees, skills, G1 races and affinity groups, pulled from
 [GameTora](https://gametora.com/umamusume). Don't edit these files by hand.
 
 - **Automatic:** `.github/workflows/sync-data.yml` runs daily. When the global data changed it
   opens or updates one PR (`bot/gametora-sync`); merging it deploys the site.
 - **Manual:** `npm run sync:data`, or *Actions → Sync game data → Run workflow*.
 - **In the app:** import loaders from `src/data/index.ts` (`loadTrainees`, `loadSkills`,
-  `loadG1Races`, …). Types are in `src/data/types.ts`.
+  `loadG1Races`, `loadAffinityGroups`, …). Types are in `src/data/types.ts`.
 
 The sync script (`scripts/sync-gametora.ts`) fails instead of opening a PR if a dataset looks
 broken or shrinks by more than 10%. Set `ALLOW_SHRINK=1` to accept an expected drop. A new

@@ -4,7 +4,7 @@ import type { Trainee } from '../data/index.ts'
 import { combobox, type ComboOption } from '../ui/combobox.ts'
 import { h, uid } from '../ui/dom.ts'
 import { starPicker } from '../ui/stars.ts'
-import { type Catalog, uniqueSkill } from './catalog.ts'
+import { type Catalog, type RaceOption, uniqueSkill } from './catalog.ts'
 import {
   BLUE_SPARKS,
   type BlueSpark,
@@ -68,6 +68,12 @@ export function openVeteranForm(catalog: Catalog, onCreate: (veteran: Veteran) =
           { class: 'hint' },
           'White sparks: skills or G1 races, each once per umamusume. When this veteran is a parent, ' +
             'its own white sparks count as main-parent sparks and its parents’ as grandparent sparks.',
+        ),
+        h(
+          'p',
+          { class: 'hint' },
+          'G1 wins are the races each umamusume won, separate from race sparks. Every G1 won by both ' +
+            'the veteran and a parent adds 3 affinity.',
         ),
       ),
       section(
@@ -136,6 +142,7 @@ function traineeFields(
   const blue = sparkSelect('blue', 'Blue spark', BLUE_SPARKS)
   const pink = sparkSelect('pink', 'Pink spark', PINK_SPARKS)
   const white = whiteSparkList(whiteOptions, isVeteran ? 1 : 0)
+  const wins = g1WinsPicker(catalog.racesByCareer)
   const sparks = h(
     'div',
     { class: 'trainee-sparks' },
@@ -147,6 +154,7 @@ function traineeFields(
       pink.el,
     ),
     white.el,
+    wins.el,
   )
 
   let trainee: Trainee | null = null
@@ -197,6 +205,7 @@ function traineeFields(
         blue: { type: blue.select.value as BlueSpark, stars: blue.stars.value },
         pink: { type: pink.select.value as PinkSpark, stars: pink.stars.value },
         white: white.value(),
+        g1Wins: wins.value(),
       }
     },
   }
@@ -223,6 +232,31 @@ function sparkSelect(
     stars.el,
   )
   return { el, select, stars }
+}
+
+/** Checklist of G1 races won, collapsed by default since most umamusume win only a few. */
+function g1WinsPicker(races: RaceOption[]) {
+  const count = h('span', { class: 'g1-count' }, '0')
+  const boxes = races.map((r) => h('input', { type: 'checkbox', value: r.name }))
+  const refresh = () => {
+    count.textContent = String(boxes.filter((b) => b.checked).length)
+  }
+  const el = h(
+    'details',
+    { class: 'g1-wins' },
+    h('summary', {}, 'G1 wins ', count),
+    h(
+      'div',
+      { class: 'g1-grid', onchange: refresh },
+      ...races.map((r, i) =>
+        h('label', { class: 'g1-option' }, boxes[i], h('span', {}, r.name), h('span', { class: 'combo-detail' }, r.detail)),
+      ),
+    ),
+  )
+  return {
+    el,
+    value: () => boxes.filter((b) => b.checked).map((b) => b.value),
+  }
 }
 
 /** One umamusume's white sparks. Each skill or race can be picked in only one row. */

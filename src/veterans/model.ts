@@ -48,6 +48,11 @@ export interface ParentVeteran {
   blue: TypedSpark<BlueSpark>
   pink: TypedSpark<PinkSpark>
   white: WhiteSpark[]
+  /**
+   * G1 races this umamusume won (keyed by name, like race sparks). Unrelated to race
+   * sparks: shared wins between a parent and grandparent raise affinity.
+   */
+  g1Wins: string[]
 }
 
 /** The veteran and both parents are always different characters. */
@@ -74,8 +79,9 @@ export function loadVeterans(): Veteran[] {
 }
 
 /**
- * Upgrades records saved by older versions: parents had no white sparks, and skill sparks
- * carried a `mainParent` flag that is now implied by which umamusume holds the spark.
+ * Upgrades records saved by older versions: parents had no white sparks, skill sparks
+ * carried a `mainParent` flag that is now implied by which umamusume holds the spark, and
+ * there were no G1 wins.
  */
 function normalizeVeteran(v: Veteran): Veteran {
   return {
@@ -93,13 +99,41 @@ function normalizeParent(p: ParentVeteran): ParentVeteran {
       s.kind === 'race' ? { kind: 'race', race: s.race, stars: s.stars } : { kind: 'skill', skillId: s.skillId, stars: s.stars }
     if (!white.has(whiteSparkKey(spark))) white.set(whiteSparkKey(spark), spark)
   }
-  return { traineeId: p.traineeId, greenStars: p.greenStars, blue: p.blue, pink: p.pink, white: [...white.values()] }
+  return {
+    traineeId: p.traineeId,
+    greenStars: p.greenStars,
+    blue: p.blue,
+    pink: p.pink,
+    white: [...white.values()],
+    g1Wins: [...new Set(Array.isArray(p.g1Wins) ? p.g1Wins : [])],
+  }
 }
 
 /** Returns false when the browser refuses storage (private mode, quota, blocked site data). */
 export function saveVeterans(veterans: Veteran[]): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(veterans))
+    return true
+  } catch {
+    return false
+  }
+}
+
+const TARGETS_KEY = 'umagluer.targets'
+
+/** Character ids the user usually trains; affinity is scored against them. */
+export function loadTargets(): number[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(TARGETS_KEY) ?? '[]')
+    return Array.isArray(parsed) ? [...new Set(parsed.filter((n): n is number => Number.isInteger(n)))] : []
+  } catch {
+    return []
+  }
+}
+
+export function saveTargets(characterIds: number[]): boolean {
+  try {
+    localStorage.setItem(TARGETS_KEY, JSON.stringify(characterIds))
     return true
   } catch {
     return false

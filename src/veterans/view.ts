@@ -2,22 +2,30 @@
 
 import { h } from '../ui/dom.ts'
 import { starDisplay } from '../ui/stars.ts'
-import { type Catalog, traineeText, whiteSparkName } from './catalog.ts'
+import { g1Bonus, SHARED_G1_POINTS, targetAffinities, targetAffinity } from './affinity.ts'
+import { type Catalog, characterLabel, characterOf, traineeText, whiteSparkName } from './catalog.ts'
 import { openVeteranForm } from './form.ts'
 import {
+  BLUE_SPARKS,
   blueLabel,
+  loadTargets,
   loadVeterans,
   type ParentVeteran,
+  PINK_SPARKS,
   pinkLabel,
+  saveTargets,
   saveVeterans,
   type Stars,
   type Veteran,
 } from './model.ts'
+import { openTargetsDialog } from './targets.ts'
 
 export function mountVeterans(listPane: HTMLElement, detailPane: HTMLElement, catalog: Catalog) {
   let veterans = loadVeterans()
+  let targets = loadTargets()
   let selectedId: string | null = veterans[0]?.id ?? null
   let saveFailed = false
+  const charOf = (traineeId: number) => characterOf(catalog, traineeId)
 
   function update(next: Veteran[], select: string | null) {
     veterans = next
@@ -66,10 +74,11 @@ export function mountVeterans(listPane: HTMLElement, detailPane: HTMLElement, ca
               h('span', { class: 'vet-title' }, t.title),
               h(
                 'span',
-                { class: 'vet-chips' },
-                miniChip('blue', blueLabel(v.blue.type), v.blue.stars),
-                miniChip('pink', pinkLabel(v.pink.type), v.pink.stars),
+                { class: 'vet-chips', title: 'Total stars across the veteran and its parents' },
+                ...sparkTotals(v, (p) => p.blue, BLUE_SPARKS).map((t) => miniChip('blue', t.label, t.stars)),
+                ...sparkTotals(v, (p) => p.pink, PINK_SPARKS).map((t) => miniChip('pink', t.label, t.stars)),
               ),
+              listAffinity(v),
             ),
           )
         }),
@@ -112,6 +121,9 @@ export function mountVeterans(listPane: HTMLElement, detailPane: HTMLElement, ca
         h('h3', {}, 'Sparks'),
         h('ul', { class: 'sparks' }, ...allSparks(v)),
         v.white.length ? null : h('p', { class: 'muted small' }, 'No white sparks.'),
+        g1WinsLine(v.g1Wins),
+        h('h3', {}, 'Affinity'),
+        affinityDetail(v),
         h('h3', {}, 'Parents'),
         h('div', { class: 'parent-grid' }, ...v.parents.map((p, i) => parentCard(p, i + 1))),
       ),
@@ -146,13 +158,151 @@ export function mountVeterans(listPane: HTMLElement, detailPane: HTMLElement, ca
       h('h4', {}, `Parent ${n}`),
       h('p', { class: 'parent-name' }, t.name, ' ', h('span', { class: 'muted' }, t.title)),
       h('ul', { class: 'sparks' }, ...allSparks(p)),
+      g1WinsLine(p.g1Wins),
     )
+  }
+
+  /** Best score over the targets, or the G1 bonus alone when there are none. */
+  function listAffinity(v: Veteran) {
+    const best = targetAffinities(catalog.affinity, charOf, v, targets)[0]
+    if (best) {
+      return h(
+        'span',
+        { class: 'vet-affinity' },
+        h('span', { class: 'affinity-score' }, best.total),
+        h('span', { class: 'muted' }, ` affinity · best for ${characterLabel(catalog, best.targetCharacterId)}`),
+      )
+    }
+    return h(
+      'span',
+      { class: 'vet-affinity' },
+      h('span', { class: 'affinity-score' }, `+${g1Bonus(v).total}`),
+      h('span', { class: 'muted' }, ' G1 affinity'),
+    )
+  }
+
+  function affinityDetail(v: Veteran) {
+    const bonus = g1Bonus(v)
+    const g1Rows = bonus.parents.map((p, i) => {
+      const who = p ? traineeText(catalog, p.parent.traineeId).name : 'not set'
+      const shared = p?.shared.length ? p.shared.join(', ') : 'no shared G1 wins'
+      return h('li', {}, `Parent ${i + 1} (${who}): `, h('span', { class: 'muted' }, shared), ` +${p?.points ?? 0}`)
+    })
+
+    const g1Part = h(
+      'div',
+      { class: 'affinity-g1' },
+      h('p', {}, 'G1 bonus ', h('strong', {}, `+${bonus.total}`), h('span', { class: 'muted small' }, ` (${SHARED_G1_POINTS} per G1 won by both the veteran and a parent)`)),
+      h('ul', { class: 'affinity-g1-list small' }, ...g1Rows),
+    )
+
+    const editTargets = h('button', { type: 'button', class: 'btn-ghost', onclick: openTargets }, targets.length ? 'Edit targets' : 'Add target trainees')
+    if (!targets.length) {
+      return h(
+        'div',
+        { class: 'affinity' },
+        g1Part,
+        h('p', { class: 'muted small' }, 'Add the trainees you usually train to see this veteran’s full affinity as a parent for each.'),
+        editTargets,
+      )
+    }
+
+    const rows = targets
+      .map((t) => ({ t, a: targetAffinity(catalog.affinity, charOf, v, t) }))
+      .sort((x, y) => (y.a?.total ?? -1) - (x.a?.total ?? -1))
+    const table = h(
+      'table',
+      { class: 'affinity-table' },
+      h(
+        'thead',
+        {},
+        h(
+          'tr',
+          {},
+          h('th', { scope: 'col' }, 'Target'),
+          h('th', { scope: 'col', title: 'Relation points between the trainee and this veteran' }, 'Veteran'),
+          h('th', { scope: 'col', title: 'Relation points shared by the trainee, this veteran and parent 1' }, 'Parent 1'),
+          h('th', { scope: 'col', title: 'Relation points shared by the trainee, this veteran and parent 2' }, 'Parent 2'),
+          h('th', { scope: 'col' }, 'G1'),
+          h('th', { scope: 'col' }, 'Total'),
+        ),
+      ),
+      h(
+        'tbody',
+        {},
+        ...rows.map(({ t, a }) =>
+          h(
+            'tr',
+            {},
+            h('th', { scope: 'row' }, characterLabel(catalog, t)),
+            ...(a
+              ? [
+                  h('td', {}, a.direct),
+                  h('td', {}, a.viaParents[0]),
+                  h('td', {}, a.viaParents[1]),
+                  h('td', {}, a.g1),
+                  h('td', { class: 'affinity-total' }, a.total),
+                ]
+              : [h('td', { colspan: 5, class: 'muted' }, 'Same umamusume as the veteran')]),
+          ),
+        ),
+      ),
+    )
+
+    return h(
+      'div',
+      { class: 'affinity' },
+      h('div', { class: 'table-scroll' }, table),
+      h(
+        'p',
+        { class: 'muted small' },
+        'Affinity this veteran brings as one parent, as GameTora calculates it. The other parent adds its own share on top.',
+      ),
+      g1Part,
+      editTargets,
+    )
+  }
+
+  function openTargets() {
+    openTargetsDialog(catalog, targets, (next) => {
+      targets = next
+      saveFailed = !saveTargets(targets) || saveFailed
+      render()
+    })
   }
 
   render()
   return {
     openForm: () => openVeteranForm(catalog, (v) => update([...veterans, v], v.id)),
+    openTargets,
   }
+}
+
+/** Stars per spark type summed over the veteran and its parents, highest first. */
+function sparkTotals<T extends string>(
+  v: Veteran,
+  pick: (p: ParentVeteran) => { type: T; stars: Stars },
+  order: readonly { value: T; label: string }[],
+) {
+  const totals = new Map<T, number>()
+  for (const p of [v, ...v.parents]) {
+    if (!p) continue
+    const s = pick(p)
+    totals.set(s.type, (totals.get(s.type) ?? 0) + s.stars)
+  }
+  return order
+    .filter((o) => totals.has(o.value))
+    .map((o) => ({ label: o.label, stars: totals.get(o.value)! }))
+    .sort((a, b) => b.stars - a.stars)
+}
+
+function g1WinsLine(wins: string[]) {
+  return h(
+    'p',
+    { class: 'g1-line small' },
+    h('span', { class: 'muted' }, 'G1 wins: '),
+    wins.length ? wins.join(', ') : h('span', { class: 'muted' }, 'none recorded'),
+  )
 }
 
 function sparkChip(color: string, kind: string, name: string, stars: Stars, extra: Node | null = null) {
@@ -166,6 +316,6 @@ function sparkChip(color: string, kind: string, name: string, stars: Stars, extr
   )
 }
 
-function miniChip(color: string, name: string, stars: Stars) {
+function miniChip(color: string, name: string, stars: number) {
   return h('span', { class: `mini-chip spark-${color}` }, `${name} ${stars}★`)
 }

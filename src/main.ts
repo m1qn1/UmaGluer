@@ -1,24 +1,27 @@
 import './style.css'
-import { loadG1Races, loadMeta, loadReleasedTrainees, loadSkills } from './data/index.ts'
+import { h } from './ui/dom.ts'
+import { loadCatalog } from './veterans/catalog.ts'
+import { mountVeterans } from './veterans/view.ts'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 
-app.innerHTML = `
-  <main>
-    <h1>UmaGluer</h1>
-    <p id="data-status">Loading global data…</p>
-  </main>
-`
+const addButton = h('button', { type: 'button', class: 'btn-primary', disabled: true }, '+ Add veteran')
+const listPane = h('aside', { class: 'list-pane', 'aria-label': 'Veterans' }, h('p', { class: 'empty' }, 'Loading game data…'))
+const detailPane = h('section', { class: 'detail-pane', 'aria-label': 'Veteran details' })
 
-const status = app.querySelector<HTMLParagraphElement>('#data-status')!
+app.replaceChildren(
+  h('header', { class: 'topbar' }, addButton),
+  h('main', { class: 'layout' }, listPane, detailPane),
+)
 
-Promise.all([loadMeta(), loadReleasedTrainees(), loadSkills(), loadG1Races()])
-  .then(([meta, trainees, skills, races]) => {
-    const synced = new Date(meta.syncedAt).toLocaleDateString()
-    status.textContent =
-      `${trainees.length} trainees, ${skills.length} skills, ${races.length} G1 races ` +
-      `(global server, from ${meta.source}, updated ${synced}).`
+loadCatalog()
+  .then((catalog) => {
+    const veterans = mountVeterans(listPane, detailPane, catalog)
+    addButton.disabled = false
+    addButton.addEventListener('click', veterans.openForm)
   })
   .catch((err: unknown) => {
-    status.textContent = `Could not load game data: ${err instanceof Error ? err.message : err}`
+    listPane.replaceChildren(
+      h('p', { class: 'empty' }, `Could not load game data: ${err instanceof Error ? err.message : String(err)}`),
+    )
   })

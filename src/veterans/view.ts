@@ -110,24 +110,7 @@ export function mountVeterans(listPane: HTMLElement, detailPane: HTMLElement, ca
           ),
         ),
         h('h3', {}, 'Sparks'),
-        h(
-          'ul',
-          { class: 'sparks' },
-          ...coreSparks(v),
-          ...v.white.map((w) =>
-            sparkChip(
-              'white',
-              'White',
-              whiteSparkName(catalog, w),
-              w.stars,
-              w.kind === 'race'
-                ? h('span', { class: 'badge badge-muted' }, 'G1 race')
-                : w.mainParent
-                  ? h('span', { class: 'badge' }, 'Main parent')
-                  : null,
-            ),
-          ),
-        ),
+        h('ul', { class: 'sparks' }, ...allSparks(v)),
         v.white.length ? null : h('p', { class: 'muted small' }, 'No white sparks.'),
         h('h3', {}, 'Parents'),
         h('div', { class: 'parent-grid' }, ...v.parents.map((p, i) => parentCard(p, i + 1))),
@@ -135,11 +118,20 @@ export function mountVeterans(listPane: HTMLElement, detailPane: HTMLElement, ca
     )
   }
 
-  function coreSparks(p: ParentVeteran) {
+  function allSparks(p: ParentVeteran) {
     return [
       sparkChip('green', 'Green', traineeText(catalog, p.traineeId).green, p.greenStars),
       sparkChip('blue', 'Blue', blueLabel(p.blue.type), p.blue.stars),
       sparkChip('pink', 'Pink', pinkLabel(p.pink.type), p.pink.stars),
+      ...p.white.map((w) =>
+        sparkChip(
+          'white',
+          'White',
+          whiteSparkName(catalog, w),
+          w.stars,
+          w.kind === 'race' ? h('span', { class: 'badge badge-muted' }, 'G1 race') : null,
+        ),
+      ),
     ]
   }
 
@@ -153,7 +145,7 @@ export function mountVeterans(listPane: HTMLElement, detailPane: HTMLElement, ca
       { class: 'parent-card' },
       h('h4', {}, `Parent ${n}`),
       h('p', { class: 'parent-name' }, t.name, ' ', h('span', { class: 'muted' }, t.title)),
-      h('ul', { class: 'sparks' }, ...coreSparks(p)),
+      h('ul', { class: 'sparks' }, ...allSparks(p)),
     )
   }
 

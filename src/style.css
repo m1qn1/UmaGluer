@@ -408,9 +408,15 @@ select:focus-visible {
   font-size: 0.85rem;
 }
 
-.trainee-fields {
+.trainee-fields,
+.trainee-sparks,
+.white-sparks {
   display: grid;
   gap: 8px;
+}
+
+.white-sparks > .btn-ghost {
+  justify-self: start;
 }
 
 .field-label {
@@ -462,18 +468,6 @@ select {
 .spark-row .combo {
   flex: 1;
   min-width: 10rem;
-}
-
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.9rem;
-  white-space: nowrap;
-}
-
-.check:has(input:disabled) {
-  opacity: 0.5;
 }
 
 /* Star picker */

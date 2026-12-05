@@ -6,9 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc && tsc -p tsconfig.node.json",
+    "sync:data": "node scripts/sync-gametora.ts"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
   }

@@ -1,0 +1,100 @@
+// Shapes of the generated files in src/data/generated/.
+// Shared by the app and by scripts/sync-gametora.ts, so keep it type-only.
+
+export type AptitudeGrade = 'S' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G'
+
+export interface Stats {
+  speed: number
+  stamina: number
+  power: number
+  guts: number
+  wit: number
+}
+
+export interface Aptitudes {
+  surface: { turf: AptitudeGrade; dirt: AptitudeGrade }
+  distance: { short: AptitudeGrade; mile: AptitudeGrade; medium: AptitudeGrade; long: AptitudeGrade }
+  strategy: { front: AptitudeGrade; pace: AptitudeGrade; late: AptitudeGrade; end: AptitudeGrade }
+}
+
+/** A trainable card (character + outfit) released on the global server. */
+export interface Trainee {
+  id: number
+  characterId: number
+  name: string
+  /** Global outfit title, e.g. "[Special Dreamer]". */
+  title: string
+  /** Initial star rarity (1-3). */
+  rarity: number
+  /** Global release date, YYYY-MM-DD. Can be in the future for announced banners. */
+  releaseDate: string
+  baseStats: Stats
+  /** Stats at 5 stars. */
+  maxStats: Stats
+  /** Growth bonus in percent. */
+  growth: Stats
+  aptitudes: Aptitudes
+  /** Skill ids, all resolvable in skills.json. */
+  skills: {
+    unique: number[]
+    innate: number[]
+    awakening: number[]
+    event: number[]
+  }
+}
+
+export interface InheritedSkill {
+  id: number
+  name: string
+  description: string
+  rarity: number
+  cost: number | null
+}
+
+/** A skill available on the global server. */
+export interface Skill {
+  id: number
+  /** Official global name. */
+  name: string
+  description: string
+  rarity: number
+  cost: number | null
+  iconId: number
+  /** GameTora's raw filter tags (e.g. distance / strategy codes). */
+  tags: string[]
+  /** Inherited (legacy) version of a unique skill, if any. */
+  inherited: InheritedSkill | null
+}
+
+export type Surface = 'turf' | 'dirt'
+export type Direction = 'right' | 'left' | 'straight'
+export type CareerYear = 'junior' | 'classic' | 'senior'
+
+export interface CareerSlot {
+  year: CareerYear
+  month: number
+  half: 'early' | 'late'
+}
+
+/**
+ * A G1 race on the global server. The same race can appear more than once with a
+ * different venue or distance (e.g. renovation years); group by `name` to merge them.
+ */
+export interface G1Race {
+  id: number
+  raceId: number
+  name: string
+  track: { id: number; name: string }
+  distance: number
+  surface: Surface
+  direction: Direction
+  /** When the race can be run in a regular career. Empty for alternate-venue variants. */
+  career: CareerSlot[]
+}
+
+export interface DataMeta {
+  source: string
+  sourceUrl: string
+  syncedAt: string
+  counts: { trainees: number; skills: number; g1Races: number }
+}

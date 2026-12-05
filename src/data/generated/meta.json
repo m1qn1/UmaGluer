@@ -1,10 +1,11 @@
 {
   "source": "GameTora",
   "sourceUrl": "https://gametora.com/umamusume",
-  "syncedAt": "2026-12-05T16:27:03.765Z",
+  "syncedAt": "2026-12-05T18:12:34.101Z",
   "counts": {
     "trainees": 118,
     "skills": 889,
-    "g1Races": 47
+    "g1Races": 47,
+    "affinityGroups": 901
   }
 }

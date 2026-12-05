@@ -6,7 +6,8 @@ import metaUrl from './generated/meta.json?url'
 import traineesUrl from './generated/trainees.json?url'
 import skillsUrl from './generated/skills.json?url'
 import g1RacesUrl from './generated/g1-races.json?url'
-import type { DataMeta, G1Race, Skill, Trainee } from './types.ts'
+import affinityUrl from './generated/affinity.json?url'
+import type { AffinityGroup, DataMeta, G1Race, Skill, Trainee } from './types.ts'
 
 export type * from './types.ts'
 
@@ -29,6 +30,7 @@ export const loadMeta = () => load<DataMeta>(metaUrl)
 export const loadTrainees = () => load<Trainee[]>(traineesUrl)
 export const loadSkills = () => load<Skill[]>(skillsUrl)
 export const loadG1Races = () => load<G1Race[]>(g1RacesUrl)
+export const loadAffinityGroups = () => load<AffinityGroup[]>(affinityUrl)
 
 /** Trainees whose global release date has passed (the list can include announced ones). */
 export async function loadReleasedTrainees(today = new Date()): Promise<Trainee[]> {

@@ -1,5 +1,6 @@
-// Pulls global-server trainees, skills, G1 races and affinity groups from GameTora and writes
-// them to src/data/generated/ in our own format.
+// Pulls global-server trainees, skills, G1 races, affinity groups and the ids umadump exports
+// use for sparks and G1 wins from GameTora, and writes them to src/data/generated/ in our own
+// format.
 //
 //   node scripts/sync-gametora.ts
 //
@@ -24,8 +25,10 @@ import type {
   DataMeta,
   G1Race,
   Skill,
+  SparkFactors,
   Stats,
   Trainee,
+  WinSaddle,
 } from '../src/data/types.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -40,6 +43,7 @@ const SOURCE_KEYS = [
   'skills',
   'races',
   'race_instances',
+  'factors',
   // Global-server copies (GameTora's compatibility tool reads these for the en server).
   'en/db-files/succession_relation',
   'en/db-files/succession_relation_member',
@@ -69,6 +73,22 @@ const TRACK_NAMES: Record<number, string> = {
   10105: 'Morioka',
   10201: 'Longchamp',
   10202: 'Santa Anita',
+}
+
+// Game master data (single_mode_wins_saddle) that GameTora doesn't publish: the saddle ids a
+// veteran gets for winning a G1, and the race instance(s) each stands for. Taken from the
+// game database. The special saddles (Triple Crown, …) are left out: a veteran with one also
+// has the saddle of every race in it. Add new G1 saddles here when they show up in exports.
+const G1_SADDLES: Record<number, number[]> = {
+  10: [102301], 11: [101901], 12: [101001], 13: [100601], 14: [101201], 15: [101601],
+  16: [101501], 17: [100301], 18: [100501], 19: [100901], 20: [100201], 21: [101101],
+  22: [101301], 23: [101801], 24: [100401], 25: [100801], 26: [101701], 27: [100701],
+  28: [101401], 29: [102001], 30: [100101], 31: [110501], 32: [110601], 33: [102201],
+  34: [102401], 35: [102101], 36: [110101], 37: [110401], 38: [110201], 39: [110301],
+  147: [102501], 148: [102601], 153: [102701], 155: [102801], 156: [111101], 157: [111201],
+  158: [111301], 159: [111401], 160: [111501], 161: [111601], 162: [111701], 163: [111801],
+  164: [111901], 165: [110701], 166: [110801], 167: [110901], 168: [111001], 184: [102901],
+  185: [931203], 186: [931204], 189: [103001], 190: [103101], 191: [103201],
 }
 
 const warnings: string[] = []
@@ -173,6 +193,21 @@ interface RawRaceInstance {
   year: number
   month: number
   half: number
+}
+
+interface RawFactor {
+  id: string
+  /** Set once the factor is on the global server. */
+  name_en_gl?: string
+  race_id?: string
+  /** Type 41 gives a skill hint; value_1 holds the skill id per star count. */
+  effects?: { type: number; value_1: number[] }[]
+}
+
+interface RawFactors {
+  skill: RawFactor[]
+  race: RawFactor[]
+  scenario: RawFactor[]
 }
 
 interface RawRelation {
@@ -352,9 +387,55 @@ function buildAffinityGroups(relations: RawRelation[], members: RawRelationMembe
   return out.sort((a, b) => a.id - b.id)
 }
 
+/**
+ * White spark factor groups (a factor id without its two star digits) for global skills, G1
+ * races and scenarios. GameTora's factor list also covers JP-only ones, which a global export
+ * can't have.
+ */
+function buildSparkFactors(data: unknown, skills: Skill[], g1Races: G1Race[]): SparkFactors {
+  if (!data || typeof data !== 'object') throw new Error("factors is not an object; GameTora's format may have changed")
+  const raw = data as RawFactors
+  const skillIds = new Set(skills.map((s) => s.id))
+  const raceName = new Map(g1Races.map((r) => [r.raceId, r.name]))
+  const out: SparkFactors = { skills: [], races: [], scenarios: [] }
+  for (const f of asArray<RawFactor>(raw.skill, 'factors.skill')) {
+    const skillId = f.effects?.find((e) => e.type === 41)?.value_1[0]
+    if (skillId === undefined) throw new Error(`Skill factor ${f.id} has no skill hint effect`)
+    if (skillIds.has(skillId)) out.skills.push({ group: Number(f.id), skillId })
+  }
+  for (const f of asArray<RawFactor>(raw.race, 'factors.race')) {
+    const race = raceName.get(Number(f.race_id))
+    if (race) out.races.push({ group: Number(f.id), race })
+  }
+  for (const f of asArray<RawFactor>(raw.scenario, 'factors.scenario')) {
+    if (f.name_en_gl) out.scenarios.push({ group: Number(f.id), name: f.name_en_gl })
+  }
+  out.skills.sort((a, b) => a.group - b.group)
+  out.races.sort((a, b) => a.group - b.group)
+  out.scenarios.sort((a, b) => a.group - b.group)
+  return out
+}
+
+/** G1 saddles named like G1Race.name; saddles for races not on global are dropped. */
+function buildWinSaddles(rawRaces: RawRace[], g1Races: G1Race[]): WinSaddle[] {
+  const g1Names = new Set(g1Races.map((r) => r.name))
+  const nameByInstance = new Map(rawRaces.map((r) => [r.id, r.name_en]))
+  const out: WinSaddle[] = []
+  for (const [id, instances] of Object.entries(G1_SADDLES)) {
+    const names = instances.map((i) => nameByInstance.get(i))
+    if (names.some((n) => n === undefined)) {
+      warn(`G1 saddle ${id} points at race instance(s) GameTora doesn't list: ${instances.join(', ')}`)
+      continue
+    }
+    const race = names.find((n) => g1Names.has(n!))
+    if (race) out.push({ id: Number(id), race })
+  }
+  return out
+}
+
 // ---------------------------------------------------------------- checks
 
-const MINIMUMS = { trainees: 50, skills: 300, g1Races: 20, affinityGroups: 500 }
+const MINIMUMS = { trainees: 50, skills: 300, g1Races: 20, affinityGroups: 500, skillFactors: 200, winSaddles: 20 }
 
 function checkCounts(next: DataMeta['counts'], previous: DataMeta['counts'] | undefined) {
   for (const [name, min] of Object.entries(MINIMUMS) as [keyof typeof MINIMUMS, number][]) {
@@ -407,19 +488,27 @@ async function main() {
     return
   }
 
-  const [cards, rawSkills, races, instances, relations, relationMembers] = await Promise.all(
-    SOURCE_KEYS.map(async (k) => asArray(await loadSource(k, hashes[k]), k)),
+  const [cards, rawSkills, races, instances, rawFactors, relations, relationMembers] = await Promise.all(
+    SOURCE_KEYS.map((k) => loadSource(k, hashes[k])),
   )
 
-  const skills = buildSkills(rawSkills as RawSkill[])
-  const trainees = buildTrainees(cards as RawCard[], new Set(skills.map((s) => s.id)))
-  const g1Races = buildG1Races(races as RawRace[], instances as RawRaceInstance[])
-  const affinityGroups = buildAffinityGroups(relations as RawRelation[], relationMembers as RawRelationMember[])
+  const skills = buildSkills(asArray<RawSkill>(rawSkills, 'skills'))
+  const trainees = buildTrainees(asArray<RawCard>(cards, 'character-cards'), new Set(skills.map((s) => s.id)))
+  const rawRaces = asArray<RawRace>(races, 'races')
+  const g1Races = buildG1Races(rawRaces, asArray<RawRaceInstance>(instances, 'race_instances'))
+  const affinityGroups = buildAffinityGroups(
+    asArray<RawRelation>(relations, 'succession_relation'),
+    asArray<RawRelationMember>(relationMembers, 'succession_relation_member'),
+  )
+  const sparkFactors = buildSparkFactors(rawFactors, skills, g1Races)
+  const winSaddles = buildWinSaddles(rawRaces, g1Races)
   const counts = {
     trainees: trainees.length,
     skills: skills.length,
     g1Races: g1Races.length,
     affinityGroups: affinityGroups.length,
+    skillFactors: sparkFactors.skills.length,
+    winSaddles: winSaddles.length,
   }
 
   const metaFile = join(OUT_DIR, 'meta.json')
@@ -431,6 +520,8 @@ async function main() {
     (await writeIfChanged(join(OUT_DIR, 'skills.json'), skills)) && 'skills',
     (await writeIfChanged(join(OUT_DIR, 'g1-races.json'), g1Races)) && 'G1 races',
     (await writeIfChanged(join(OUT_DIR, 'affinity.json'), affinityGroups)) && 'affinity groups',
+    (await writeIfChanged(join(OUT_DIR, 'spark-factors.json'), sparkFactors)) && 'spark factors',
+    (await writeIfChanged(join(OUT_DIR, 'win-saddles.json'), winSaddles)) && 'G1 saddles',
   ].filter(Boolean)
 
   if (changed.length || !previousMeta) {

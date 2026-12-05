@@ -13,6 +13,7 @@ export type SparkCondition =
   | { kind: 'skill'; scope: FilterScope; skillId: number; stars: number }
   /** G1 race spark, keyed by race name like WhiteSpark. */
   | { kind: 'race'; scope: FilterScope; race: string; stars: number }
+  | { kind: 'scenario'; scope: FilterScope; scenarioId: number; stars: number }
 
 export interface AffinityCondition {
   kind: 'affinity'
@@ -50,6 +51,8 @@ function starsOn(p: ParentVeteran, c: SparkCondition): number {
       return p.white.find((w) => w.kind === 'skill' && w.skillId === c.skillId)?.stars ?? 0
     case 'race':
       return p.white.find((w) => w.kind === 'race' && w.race === c.race)?.stars ?? 0
+    case 'scenario':
+      return p.white.find((w) => w.kind === 'scenario' && w.scenarioId === c.scenarioId)?.stars ?? 0
   }
 }
 
@@ -131,6 +134,10 @@ function normalizeCondition(raw: unknown): FilterCondition | null {
       return Number.isInteger(c.skillId) ? { kind: 'skill', scope, skillId: c.skillId as number, stars } : null
     case 'race':
       return typeof c.race === 'string' ? { kind: 'race', scope, race: c.race, stars } : null
+    case 'scenario':
+      return Number.isInteger(c.scenarioId)
+        ? { kind: 'scenario', scope, scenarioId: c.scenarioId as number, stars }
+        : null
     default:
       return null
   }

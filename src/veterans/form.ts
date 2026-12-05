@@ -31,21 +31,18 @@ export function openVeteranForm(catalog: Catalog, onCreate: (veteran: Veteran) =
     ...catalog.races.map((r) => ({ value: `race:${r.name}`, label: r.name, detail: `G1 race · ${r.detail}` })),
   ]
 
-  const veteran = traineeFields(catalog, traineeOptions, true)
-  const parents = [traineeFields(catalog, traineeOptions, false), traineeFields(catalog, traineeOptions, false)]
-
-  const whiteList = h('ul', { class: 'white-rows' })
-  const whiteRows: WhiteRow[] = []
-  const addWhiteRow = () => {
-    const row = whiteRow(whiteOptions, () => {
-      whiteRows.splice(whiteRows.indexOf(row), 1)
-      row.el.remove()
-    })
-    whiteRows.push(row)
-    whiteList.append(row.el)
-    return row
+  // The veteran and its parents must be three different characters (any outfit), so each
+  // picker hides characters already chosen in the other two.
+  const slots: TraineeFields[] = []
+  const takenElsewhere = (self: TraineeFields, option: ComboOption) => {
+    const characterId = catalog.traineeById.get(Number(option.value))?.characterId
+    return slots.some((s) => s !== self && s.trainee?.characterId === characterId)
   }
-  addWhiteRow()
+  const fields = (isVeteran: boolean) =>
+    traineeFields(catalog, traineeOptions, whiteOptions, isVeteran, takenElsewhere)
+  const veteran = fields(true)
+  const parents = [fields(false), fields(false)]
+  slots.push(veteran, ...parents)
 
   const error = h('p', { class: 'form-error', role: 'alert' })
   const titleId = uid('dialog-title')
@@ -63,15 +60,14 @@ export function openVeteranForm(catalog: Catalog, onCreate: (veteran: Veteran) =
     h(
       'div',
       { class: 'modal-body' },
-      section('Veteran', veteran.el),
       section(
-        'White sparks',
-        h('p', { class: 'hint' }, 'Skills or G1 races. Leave a row empty to skip it.'),
-        whiteList,
+        'Veteran',
+        veteran.el,
         h(
-          'button',
-          { type: 'button', class: 'btn-ghost', onclick: () => addWhiteRow().combo.input.focus() },
-          '+ Add white spark',
+          'p',
+          { class: 'hint' },
+          'White sparks: skills or G1 races, each once per umamusume. When this veteran is a parent, ' +
+            'its own white sparks count as main-parent sparks and its parents’ as grandparent sparks.',
         ),
       ),
       section(
@@ -98,27 +94,15 @@ export function openVeteranForm(catalog: Catalog, onCreate: (veteran: Veteran) =
     const main = veteran.value()
     if (!main) return // the required picker blocks submit before this
 
-    const white: WhiteSpark[] = []
-    const seen = new Set<string>()
-    for (const row of whiteRows) {
-      const picked = row.combo.value
-      if (!picked) continue
-      if (seen.has(picked.value)) {
-        error.textContent = `"${picked.label}" is added as a white spark more than once.`
-        row.combo.input.focus()
-        return
-      }
-      seen.add(picked.value)
-      white.push(row.value()!)
+    const [p1, p2] = [parents[0].value(), parents[1].value()]
+    // The pickers already hide taken characters; this only guards against a slip through.
+    const characters = [main, p1, p2].flatMap((p) => (p ? [catalog.traineeById.get(p.traineeId)?.characterId] : []))
+    if (new Set(characters).size !== characters.length) {
+      error.textContent = 'The veteran and its parents must be different umamusume.'
+      return
     }
 
-    onCreate({
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-      ...main,
-      white,
-      parents: [parents[0].value(), parents[1].value()],
-    })
+    onCreate({ id: crypto.randomUUID(), createdAt: new Date().toISOString(), ...main, parents: [p1, p2] })
     dialog.close()
   }
 
@@ -133,22 +117,36 @@ function section(title: string, ...children: Node[]) {
   return h('fieldset', { class: 'form-section' }, h('legend', {}, title), ...children)
 }
 
+type TraineeFields = ReturnType<typeof traineeFields>
+
 /**
- * Umamusume picker plus its green (auto, stars only), blue and pink sparks.
+ * Umamusume picker plus its green (auto, stars only), blue, pink and white sparks.
  * For the veteran itself the picker is required and the sparks always show; for a parent
  * the picker is optional and the sparks appear once one is chosen.
  */
-function traineeFields(catalog: Catalog, options: ComboOption[], isVeteran: boolean) {
+function traineeFields(
+  catalog: Catalog,
+  options: ComboOption[],
+  whiteOptions: ComboOption[],
+  isVeteran: boolean,
+  takenElsewhere: (self: TraineeFields, option: ComboOption) => boolean,
+) {
   const green = starPicker('Green spark stars')
   const greenName = h('span', { class: 'spark-name' })
   const blue = sparkSelect('blue', 'Blue spark', BLUE_SPARKS)
   const pink = sparkSelect('pink', 'Pink spark', PINK_SPARKS)
+  const white = whiteSparkList(whiteOptions, isVeteran ? 1 : 0)
   const sparks = h(
-    'ul',
-    { class: 'spark-rows' },
-    h('li', { class: 'spark-row spark-green' }, h('span', { class: 'spark-tag' }, 'Green'), greenName, green.el),
-    blue.el,
-    pink.el,
+    'div',
+    { class: 'trainee-sparks' },
+    h(
+      'ul',
+      { class: 'spark-rows' },
+      h('li', { class: 'spark-row spark-green' }, h('span', { class: 'spark-tag' }, 'Green'), greenName, green.el),
+      blue.el,
+      pink.el,
+    ),
+    white.el,
   )
 
   let trainee: Trainee | null = null
@@ -157,6 +155,7 @@ function traineeFields(catalog: Catalog, options: ComboOption[], isVeteran: bool
     placeholder: 'Search umamusume…',
     required: isVeteran,
     requiredMessage: 'Choose the veteran umamusume.',
+    isAvailable: (o) => !takenElsewhere(self, o),
     onChange: (o) => {
       trainee = o ? (catalog.traineeById.get(Number(o.value)) ?? null) : null
       update()
@@ -184,9 +183,12 @@ function traineeFields(catalog: Catalog, options: ComboOption[], isVeteran: bool
     sparks,
   )
 
-  return {
+  const self = {
     el,
     combo,
+    get trainee() {
+      return trainee
+    },
     value(): ParentVeteran | null {
       if (!trainee) return null
       return {
@@ -194,9 +196,11 @@ function traineeFields(catalog: Catalog, options: ComboOption[], isVeteran: bool
         greenStars: green.value,
         blue: { type: blue.select.value as BlueSpark, stars: blue.stars.value },
         pink: { type: pink.select.value as PinkSpark, stars: pink.stars.value },
+        white: white.value(),
       }
     },
   }
+  return self
 }
 
 function sparkSelect(
@@ -221,29 +225,60 @@ function sparkSelect(
   return { el, select, stars }
 }
 
+/** One umamusume's white sparks. Each skill or race can be picked in only one row. */
+function whiteSparkList(options: ComboOption[], initialRows: number) {
+  const list = h('ul', { class: 'white-rows' })
+  const rows: WhiteRow[] = []
+
+  const add = () => {
+    const row: WhiteRow = whiteRow(
+      options,
+      (o) => !rows.some((r) => r !== row && r.combo.value?.value === o.value),
+      () => {
+        rows.splice(rows.indexOf(row), 1)
+        row.el.remove()
+      },
+    )
+    rows.push(row)
+    list.append(row.el)
+    return row
+  }
+  for (let i = 0; i < initialRows; i++) add()
+
+  const el = h(
+    'div',
+    { class: 'white-sparks' },
+    list,
+    h('button', { type: 'button', class: 'btn-ghost', onclick: () => add().combo.input.focus() }, '+ Add white spark'),
+  )
+
+  return {
+    el,
+    /** Rows left empty are skipped. */
+    value(): WhiteSpark[] {
+      return rows.flatMap((r) => r.value() ?? [])
+    },
+  }
+}
+
 type WhiteRow = ReturnType<typeof whiteRow>
 
-function whiteRow(options: ComboOption[], onRemove: () => void) {
+function whiteRow(options: ComboOption[], isAvailable: (o: ComboOption) => boolean, onRemove: () => void) {
   const stars = starPicker('White spark stars')
-  const mainParent = h('input', { type: 'checkbox' })
   const combo = combobox({
     options,
     placeholder: 'Search skills or G1 races…',
-    onChange: (o) => {
-      // Only skills can be marked as the main parent skill.
-      const isRace = !!o?.value.startsWith('race:')
-      mainParent.disabled = isRace
-      if (isRace) mainParent.checked = false
-    },
+    isAvailable,
+    onChange: () => {},
   })
   combo.input.setAttribute('aria-label', 'White spark')
 
   const el = h(
     'li',
     { class: 'spark-row spark-white' },
+    h('span', { class: 'spark-tag' }, 'White'),
     combo.el,
     stars.el,
-    h('label', { class: 'check' }, mainParent, 'Main parent'),
     h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Remove white spark', onclick: onRemove }, '×'),
   )
 
@@ -256,7 +291,7 @@ function whiteRow(options: ComboOption[], onRemove: () => void) {
       const [kind, key] = splitOnce(picked.value, ':')
       return kind === 'race'
         ? { kind: 'race', race: key, stars: stars.value }
-        : { kind: 'skill', skillId: Number(key), stars: stars.value, mainParent: mainParent.checked }
+        : { kind: 'skill', skillId: Number(key), stars: stars.value }
     },
   }
 }

@@ -14,6 +14,8 @@ interface ComboConfig {
   placeholder: string
   required?: boolean
   requiredMessage?: string
+  /** Hides options that can't be chosen right now (checked each time the list opens). */
+  isAvailable?: (option: ComboOption) => boolean
   onChange: (option: ComboOption | null) => void
 }
 
@@ -52,9 +54,10 @@ export function combobox(cfg: ComboConfig) {
   function filter() {
     const query = input.value.trim().toLowerCase()
     const showAll = !query || (selected !== null && input.value === textOf(selected))
+    const available = cfg.isAvailable ? cfg.options.filter(cfg.isAvailable) : cfg.options
     matches = showAll
-      ? cfg.options
-      : cfg.options.filter((o) => `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(query))
+      ? available
+      : available.filter((o) => `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(query))
     const current = selected ? matches.indexOf(selected) : -1
     active = current >= 0 ? current : matches.length ? 0 : -1
   }

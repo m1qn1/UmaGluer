@@ -77,6 +77,24 @@ export function mountVeterans(
       return
     }
     const hiddenCount = veterans.length - visible.length
+    const clearAll = h(
+      'div',
+      { class: 'list-footer' },
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'btn-danger',
+          onclick: () => {
+            const n = veterans.length
+            const hiddenNote = hiddenCount ? `, including ${hiddenCount} hidden by filters` : ''
+            if (!confirm(`Delete all ${n} veteran${n === 1 ? '' : 's'}${hiddenNote}? This cannot be undone.`)) return
+            update([], null)
+          },
+        },
+        'Clear all',
+      ),
+    )
     const filterNotice = hiddenCount
       ? h(
           'p',
@@ -89,6 +107,7 @@ export function mountVeterans(
         filterNotice ?? '',
         h('p', { class: 'empty' }, 'Every veteran passes the active filters, so all are hidden.'),
         notice ?? '',
+        clearAll,
       )
       return
     }
@@ -127,6 +146,7 @@ export function mountVeterans(
         }),
       ),
       notice ?? '',
+      clearAll,
     )
   }
 

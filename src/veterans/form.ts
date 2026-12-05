@@ -26,9 +26,10 @@ export function openVeteranForm(catalog: Catalog, onCreate: (veteran: Veteran) =
     ...catalog.whiteSkills.map((s) => ({
       value: `skill:${s.id}`,
       label: s.name,
-      detail: s.rarity === 2 ? 'Gold skill' : 'Skill',
+      detail: 'Skill',
     })),
     ...catalog.races.map((r) => ({ value: `race:${r.name}`, label: r.name, detail: `G1 race · ${r.detail}` })),
+    ...catalog.scenarios.map((s) => ({ value: `scenario:${s.id}`, label: s.name, detail: 'Scenario' })),
   ]
 
   // The veteran and its parents must be three different characters (any outfit), so each
@@ -66,7 +67,7 @@ export function openVeteranForm(catalog: Catalog, onCreate: (veteran: Veteran) =
         h(
           'p',
           { class: 'hint' },
-          'White sparks: skills or G1 races, each once per umamusume. When this veteran is a parent, ' +
+          'White sparks: skills, G1 races or scenarios, each once per umamusume. When this veteran is a parent, ' +
             'its own white sparks count as main-parent sparks and its parents’ as grandparent sparks.',
         ),
         h(
@@ -301,7 +302,7 @@ function whiteRow(options: ComboOption[], isAvailable: (o: ComboOption) => boole
   const stars = starPicker('White spark stars')
   const combo = combobox({
     options,
-    placeholder: 'Search skills or G1 races…',
+    placeholder: 'Search skills, G1 races or scenarios…',
     isAvailable,
     onChange: () => {},
   })
@@ -323,9 +324,14 @@ function whiteRow(options: ComboOption[], isAvailable: (o: ComboOption) => boole
       const picked = combo.value
       if (!picked) return null
       const [kind, key] = splitOnce(picked.value, ':')
-      return kind === 'race'
-        ? { kind: 'race', race: key, stars: stars.value }
-        : { kind: 'skill', skillId: Number(key), stars: stars.value }
+      switch (kind) {
+        case 'race':
+          return { kind: 'race', race: key, stars: stars.value }
+        case 'scenario':
+          return { kind: 'scenario', scenarioId: Number(key), stars: stars.value }
+        default:
+          return { kind: 'skill', skillId: Number(key), stars: stars.value }
+      }
     },
   }
 }

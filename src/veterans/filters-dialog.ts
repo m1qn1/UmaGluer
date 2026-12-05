@@ -3,7 +3,7 @@
 import { combobox, type ComboOption } from '../ui/combobox.ts'
 import { h, uid } from '../ui/dom.ts'
 import { starPicker } from '../ui/stars.ts'
-import type { Catalog } from './catalog.ts'
+import { type Catalog, scenarioName } from './catalog.ts'
 import {
   type FilterCondition,
   type FilterScope,
@@ -229,6 +229,7 @@ const ADD_BUTTONS: { kind: ConditionKind; label: string }[] = [
   { kind: 'pink', label: '+ Pink spark' },
   { kind: 'skill', label: '+ Skill spark' },
   { kind: 'race', label: '+ Race spark' },
+  { kind: 'scenario', label: '+ Scenario spark' },
 ]
 
 function conditionSection(catalog: Catalog, scope: FilterScope) {
@@ -269,6 +270,7 @@ const ROW_TAGS: Record<ConditionKind, { tag: string; color: string }> = {
   pink: { tag: 'Pink', color: 'pink' },
   skill: { tag: 'Skill', color: 'white' },
   race: { tag: 'Race', color: 'white' },
+  scenario: { tag: 'Scenario', color: 'white' },
 }
 
 /** One spark condition: which spark and its minimum stars. */
@@ -303,6 +305,8 @@ function conditionRow(catalog: Catalog, kind: ConditionKind, scope: FilterScope,
           return { kind, skillId: Number(v), ...base }
         case 'race':
           return { kind, race: v, ...base }
+        case 'scenario':
+          return { kind, scenarioId: Number(v), ...base }
       }
     },
   }
@@ -320,22 +324,29 @@ function sparkPicker(catalog: Catalog, kind: ConditionKind) {
     return { el: select, focus: () => select.focus(), value: () => select.value }
   }
 
+  const text = {
+    skill: { placeholder: 'Search skills…', required: 'Choose a skill from the list.', label: 'Skill spark' },
+    race: { placeholder: 'Search G1 races…', required: 'Choose a G1 race from the list.', label: 'Race spark' },
+    scenario: { placeholder: 'Search scenarios…', required: 'Choose a scenario from the list.', label: 'Scenario spark' },
+  }[kind]
   const options: ComboOption[] =
     kind === 'skill'
       ? catalog.whiteSkills.map((s) => ({
           value: String(s.id),
           label: s.name,
-          detail: s.rarity === 2 ? 'Gold skill' : 'Skill',
+          detail: 'Skill',
         }))
-      : catalog.races.map((r) => ({ value: r.name, label: r.name, detail: r.detail }))
+      : kind === 'race'
+        ? catalog.races.map((r) => ({ value: r.name, label: r.name, detail: r.detail }))
+        : catalog.scenarios.map((s) => ({ value: String(s.id), label: s.name, detail: 'Scenario' }))
   const combo = combobox({
     options,
-    placeholder: kind === 'skill' ? 'Search skills…' : 'Search G1 races…',
+    placeholder: text.placeholder,
     required: true,
-    requiredMessage: kind === 'skill' ? 'Choose a skill from the list.' : 'Choose a G1 race from the list.',
+    requiredMessage: text.required,
     onChange: () => {},
   })
-  combo.input.setAttribute('aria-label', kind === 'skill' ? 'Skill spark' : 'Race spark')
+  combo.input.setAttribute('aria-label', text.label)
   return { el: combo.el, focus: () => combo.input.focus(), value: () => combo.value?.value ?? '' }
 }
 
@@ -386,5 +397,7 @@ function sparkName(catalog: Catalog, c: SparkCondition): string {
       return catalog.skillById.get(c.skillId)?.name ?? `Unknown skill #${c.skillId}`
     case 'race':
       return c.race
+    case 'scenario':
+      return scenarioName(catalog, c.scenarioId)
   }
 }

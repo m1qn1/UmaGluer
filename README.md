@@ -2,8 +2,9 @@
 
 ## Game data
 
-`src/data/generated/` holds global-server trainees, skills, G1 races and affinity groups, pulled from
-[GameTora](https://gametora.com/umamusume). Don't edit these files by hand.
+`src/data/generated/` holds global-server trainees, skills, G1 races, affinity groups and the spark
+ids used by umadump exports, pulled from [GameTora](https://gametora.com/umamusume). Don't edit these
+files by hand.
 
 - **Automatic:** `.github/workflows/sync-data.yml` runs daily. When the global data changed it
   opens or updates one PR (`bot/gametora-sync`); merging it deploys the site.
@@ -14,6 +15,16 @@
 The sync script (`scripts/sync-gametora.ts`) fails instead of opening a PR if a dataset looks
 broken or shrinks by more than 10%. Set `ALLOW_SHRINK=1` to accept an expected drop. A new
 racetrack shows up as `Track <id>` with a warning; add its name to `TRACK_NAMES`.
+
+### umadump import
+
+*Import from JSON* reads the veteran list exported by
+[Werseter/umadump](https://github.com/Werseter/umadump) (`trained_chara_data.json`) or
+[rockisch/umadump](https://github.com/rockisch/umadump) (`data.json`); the parser is
+`src/veterans/umadump.ts`. Sparks are decoded with `spark-factors.json` (from GameTora's factor list).
+G1 wins come from the veterans' win saddles via `win-saddles.json`, which the sync builds from the
+`G1_SADDLES` table in the sync script, since GameTora doesn't publish saddles. When the game adds a G1
+saddle, add it there; until then, that win is left out of imports.
 
 ### One-time repo setup
 

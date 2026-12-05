@@ -7,7 +7,9 @@ import traineesUrl from './generated/trainees.json?url'
 import skillsUrl from './generated/skills.json?url'
 import g1RacesUrl from './generated/g1-races.json?url'
 import affinityUrl from './generated/affinity.json?url'
-import type { AffinityGroup, DataMeta, G1Race, Skill, Trainee } from './types.ts'
+import sparkFactorsUrl from './generated/spark-factors.json?url'
+import winSaddlesUrl from './generated/win-saddles.json?url'
+import type { AffinityGroup, DataMeta, G1Race, Skill, SparkFactors, Trainee, WinSaddle } from './types.ts'
 
 export type * from './types.ts'
 
@@ -31,6 +33,8 @@ export const loadTrainees = () => load<Trainee[]>(traineesUrl)
 export const loadSkills = () => load<Skill[]>(skillsUrl)
 export const loadG1Races = () => load<G1Race[]>(g1RacesUrl)
 export const loadAffinityGroups = () => load<AffinityGroup[]>(affinityUrl)
+export const loadSparkFactors = () => load<SparkFactors>(sparkFactorsUrl)
+export const loadWinSaddles = () => load<WinSaddle[]>(winSaddlesUrl)
 
 /** Trainees whose global release date has passed (the list can include announced ones). */
 export async function loadReleasedTrainees(today = new Date()): Promise<Trainee[]> {

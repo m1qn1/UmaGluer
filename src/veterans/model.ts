@@ -35,6 +35,8 @@ export type WhiteSpark =
   | { kind: 'skill'; skillId: number; stars: Stars }
   /** G1 race, keyed by name (variants of one race share it). */
   | { kind: 'race'; race: string; stars: Stars }
+  /** Scenario spark, keyed by the game's factor group id (e.g. 30001 = URA Finale). */
+  | { kind: 'scenario'; scenarioId: number; stars: Stars }
 
 /**
  * One umamusume's sparks: the green spark is the trainee's unique skill, so only its stars
@@ -60,9 +62,20 @@ export interface Veteran extends ParentVeteran {
   id: string
   createdAt: string
   parents: [ParentVeteran | null, ParentVeteran | null]
+  /** Identifies a veteran imported from a game export, so importing it again updates it. */
+  importKey?: string
 }
 
-export const whiteSparkKey = (s: WhiteSpark) => (s.kind === 'race' ? `race:${s.race}` : `skill:${s.skillId}`)
+export function whiteSparkKey(s: WhiteSpark): string {
+  switch (s.kind) {
+    case 'skill':
+      return `skill:${s.skillId}`
+    case 'race':
+      return `race:${s.race}`
+    case 'scenario':
+      return `scenario:${s.scenarioId}`
+  }
+}
 
 export const blueLabel = (v: BlueSpark) => BLUE_SPARKS.find((s) => s.value === v)?.label ?? v
 export const pinkLabel = (v: PinkSpark) => PINK_SPARKS.find((s) => s.value === v)?.label ?? v
@@ -88,6 +101,7 @@ function normalizeVeteran(v: Veteran): Veteran {
     ...normalizeParent(v),
     id: v.id,
     createdAt: v.createdAt,
+    ...(typeof v.importKey === 'string' ? { importKey: v.importKey } : {}),
     parents: [v.parents?.[0] ? normalizeParent(v.parents[0]) : null, v.parents?.[1] ? normalizeParent(v.parents[1]) : null],
   }
 }
@@ -96,7 +110,11 @@ function normalizeParent(p: ParentVeteran): ParentVeteran {
   const white = new Map<string, WhiteSpark>()
   for (const s of p.white ?? []) {
     const spark: WhiteSpark =
-      s.kind === 'race' ? { kind: 'race', race: s.race, stars: s.stars } : { kind: 'skill', skillId: s.skillId, stars: s.stars }
+      s.kind === 'race'
+        ? { kind: 'race', race: s.race, stars: s.stars }
+        : s.kind === 'scenario'
+          ? { kind: 'scenario', scenarioId: s.scenarioId, stars: s.stars }
+          : { kind: 'skill', skillId: s.skillId, stars: s.stars }
     if (!white.has(whiteSparkKey(spark))) white.set(whiteSparkKey(spark), spark)
   }
   return {

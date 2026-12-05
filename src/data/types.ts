@@ -103,9 +103,35 @@ export interface AffinityGroup {
   characters: number[]
 }
 
+/**
+ * How the game (and so umadump exports) encodes white sparks: a factor id is the factor group
+ * times 100 plus its stars. Blue, pink and green groups follow a fixed scheme and aren't listed.
+ */
+export interface SparkFactors {
+  skills: { group: number; skillId: number }[]
+  /** `race` matches G1Race.name. */
+  races: { group: number; race: string }[]
+  /** Scenario sparks (e.g. "URA Finale"), given for finishing a career in that scenario. */
+  scenarios: { group: number; name: string }[]
+}
+
+/** A saddle a veteran gets for winning a G1, as listed in umadump exports. */
+export interface WinSaddle {
+  id: number
+  /** Matches G1Race.name. */
+  race: string
+}
+
 export interface DataMeta {
   source: string
   sourceUrl: string
   syncedAt: string
-  counts: { trainees: number; skills: number; g1Races: number; affinityGroups: number }
+  counts: {
+    trainees: number
+    skills: number
+    g1Races: number
+    affinityGroups: number
+    skillFactors: number
+    winSaddles: number
+  }
 }

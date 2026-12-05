@@ -7,6 +7,7 @@ import { type Catalog, characterLabel, characterOf, traineeText, whiteSparkName 
 import { type FilterContext, isHidden, loadFilters, saveFilters } from './filters.ts'
 import { openFiltersDialog } from './filters-dialog.ts'
 import { openVeteranForm } from './form.ts'
+import { type ImportOutcome, openImportDialog } from './import-dialog.ts'
 import {
   BLUE_SPARKS,
   blueLabel,
@@ -21,6 +22,7 @@ import {
   type Veteran,
 } from './model.ts'
 import { openTargetsDialog } from './targets.ts'
+import type { ImportedVeteran } from './umadump.ts'
 
 export interface VeteransOptions {
   /** Called with the number of active filters on mount and whenever filters change. */
@@ -69,7 +71,7 @@ export function mountVeterans(
       : null
     if (!veterans.length) {
       listPane.replaceChildren(
-        h('p', { class: 'empty' }, 'No veterans yet. Use “Add veteran” to create one.'),
+        h('p', { class: 'empty' }, 'No veterans yet. Use “Add veteran” to create one, or import them from umadump.'),
         notice ?? '',
       )
       return
@@ -182,7 +184,7 @@ export function mountVeterans(
           'White',
           whiteSparkName(catalog, w),
           w.stars,
-          w.kind === 'race' ? h('span', { class: 'badge badge-muted' }, 'G1 race') : null,
+          w.kind === 'skill' ? null : h('span', { class: 'badge badge-muted' }, w.kind === 'race' ? 'G1 race' : 'Scenario'),
         ),
       ),
     ]
@@ -321,10 +323,36 @@ export function mountVeterans(
     })
   }
 
+  /** Adds imported veterans, replacing ones imported before (same import key) in place. */
+  function importVeterans(imported: ImportedVeteran[]): ImportOutcome {
+    const next = [...veterans]
+    const indexByKey = new Map(next.flatMap((v, i) => (v.importKey ? [[v.importKey, i] as const] : [])))
+    const createdAt = new Date().toISOString()
+    let firstAdded: string | null = null
+    let added = 0
+    let updated = 0
+    for (const imp of imported) {
+      const i = imp.importKey === undefined ? undefined : indexByKey.get(imp.importKey)
+      if (i !== undefined) {
+        next[i] = { ...imp, id: next[i].id, createdAt: next[i].createdAt }
+        updated++
+        continue
+      }
+      const v: Veteran = { ...imp, id: crypto.randomUUID(), createdAt }
+      if (v.importKey) indexByKey.set(v.importKey, next.length)
+      next.push(v)
+      firstAdded ??= v.id
+      added++
+    }
+    update(next, firstAdded ?? selectedId)
+    return { added, updated }
+  }
+
   render()
   options.onFiltersChange?.(filters.filter((f) => f.active).length)
   return {
     openForm: () => openVeteranForm(catalog, (v) => update([...veterans, v], v.id)),
+    openImport: () => openImportDialog(catalog, importVeterans),
     openTargets,
     openFilters,
   }

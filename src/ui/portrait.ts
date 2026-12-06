@@ -2,7 +2,7 @@
 
 import { h } from './dom.ts'
 
-export type PortraitSize = 'xs' | 'sm' | 'md' | 'lg'
+export type PortraitSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
 
 /**
  * The portrait of a character (Trainee.characterId). Decorative: it always sits next to the

@@ -64,6 +64,21 @@ export interface Veteran extends ParentVeteran {
   parents: [ParentVeteran | null, ParentVeteran | null]
   /** Identifies a veteran imported from a game export, so importing it again updates it. */
   importKey?: string
+  /** When the game says the veteran was acquired (ISO date); only imported veterans have it. */
+  acquiredAt?: string
+}
+
+/** When the veteran was acquired: the game's date for imports, otherwise when it was added here. */
+export function acquiredTime(v: Veteran): number {
+  return Date.parse(v.acquiredAt ?? v.createdAt) || 0
+}
+
+/**
+ * Newest first, like the game's veteran list sorted by "Date acquired, descending". Manually
+ * added veterans are dated when they were added, so they go to the top.
+ */
+export function sortByAcquired(veterans: Veteran[]): Veteran[] {
+  return [...veterans].sort((a, b) => acquiredTime(b) - acquiredTime(a))
 }
 
 export function whiteSparkKey(s: WhiteSpark): string {
@@ -85,7 +100,7 @@ const STORAGE_KEY = 'umagluer.veterans'
 export function loadVeterans(): Veteran[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
-    return Array.isArray(parsed) ? (parsed as Veteran[]).map(normalizeVeteran) : []
+    return Array.isArray(parsed) ? sortByAcquired((parsed as Veteran[]).map(normalizeVeteran)) : []
   } catch {
     return []
   }
@@ -102,6 +117,7 @@ function normalizeVeteran(v: Veteran): Veteran {
     id: v.id,
     createdAt: v.createdAt,
     ...(typeof v.importKey === 'string' ? { importKey: v.importKey } : {}),
+    ...(typeof v.acquiredAt === 'string' ? { acquiredAt: v.acquiredAt } : {}),
     parents: [v.parents?.[0] ? normalizeParent(v.parents[0]) : null, v.parents?.[1] ? normalizeParent(v.parents[1]) : null],
   }
 }

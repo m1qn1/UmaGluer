@@ -956,3 +956,113 @@ a.btn-ghost:focus-visible {
   align-items: center;
   gap: 8px;
 }
+
+.portrait-xl {
+  --size: 64px;
+}
+
+/* View tabs */
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.tab {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 10px 14px;
+  color: var(--muted);
+}
+
+.tab:hover {
+  color: var(--fg);
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* List view: the icon grid matching the game's veteran list */
+
+.grid-layout {
+  padding: 16px;
+}
+
+.grid-pane {
+  max-width: 560px;
+  margin: 0 auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: grid;
+  gap: 16px;
+}
+
+.grid-hint {
+  display: grid;
+  gap: 6px;
+}
+
+.grid-legend {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  vertical-align: -1px;
+  background: rgb(220 40 40 / 0.55);
+}
+
+.vet-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* Five per row like the game; a short last row fills from the left. */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.grid-cell {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-color: transparent;
+  border-radius: 12px;
+}
+
+.grid-cell:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+
+.grid-cell .portrait {
+  --size: min(64px, 90%);
+  position: relative;
+}
+
+/* Not hidden by filters: a semi-transparent red cover over the icon. */
+.grid-cell-flagged .portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgb(220 40 40 / 0.55);
+}
+
+.grid-pos {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 0.7rem;
+  color: var(--muted);
+}

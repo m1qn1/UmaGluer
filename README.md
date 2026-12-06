@@ -26,6 +26,10 @@ G1 wins come from the veterans' win saddles via `win-saddles.json`, which the sy
 `G1_SADDLES` table in the sync script, since GameTora doesn't publish saddles. When the game adds a G1
 saddle, add it there; until then, that win is left out of imports.
 
+Veterans are kept newest first, matching the game's *Date acquired, descending* sort that the
+*List view* tab mirrors. Imports are dated by the record's `create_time` (read as UTC when it has no
+time zone). Manually added veterans, and imports without that field, are dated when they were added.
+
 ### One-time repo setup
 
 - *Settings → Actions → General → Workflow permissions*: enable

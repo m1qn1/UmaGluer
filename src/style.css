@@ -11,6 +11,9 @@
   --accent-fg: #ffffff;
   --danger: #d43c3c;
   --star: #f2a516;
+  --warn-bg: #fff6e0;
+  --warn-border: #e8b339;
+  --warn-fg: #6b4a00;
   --spark-green: #2f9e44;
   --spark-blue: #1c7ed6;
   --spark-pink: #d6336c;
@@ -26,6 +29,9 @@
     --muted: #9b9ba8;
     --border: #34353f;
     --danger: #ff6b6b;
+    --warn-bg: #2e2716;
+    --warn-border: #a17a1c;
+    --warn-fg: #f2d38a;
     --spark-green: #51cf66;
     --spark-blue: #4dabf7;
     --spark-pink: #f06595;
@@ -739,6 +745,17 @@ select {
   padding: 6px 12px 8px;
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+.filter-warning {
+  margin: 8px 0;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-left-width: 4px;
+  border-radius: var(--radius);
 }
 
 .section-title {

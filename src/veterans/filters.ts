@@ -1,6 +1,7 @@
 // Saved veteran filters. Each filter is a set of minimums that must all be met; a veteran
-// that passes every active filter is strong enough to keep, so it is hidden and the list
-// shows only the weaker veterans left to consider for transfer.
+// that passes at least one active filter is strong enough to keep, so it is hidden and the
+// list shows only the weaker veterans left to consider for transfer. Filters are independent
+// "keep" rules (e.g. one per running style): passing any one of them is enough.
 
 import { BLUE_SPARKS, type BlueSpark, type ParentVeteran, PINK_SPARKS, type PinkSpark, type Veteran } from './model.ts'
 
@@ -69,10 +70,9 @@ export function passesFilter(f: VeteranFilter, v: Veteran, ctx: FilterContext): 
   )
 }
 
-/** Hidden when there is at least one active filter and the veteran passes all of them. */
+/** Hidden when the veteran passes at least one active filter (conditions within a filter are ANDed). */
 export function isHidden(v: Veteran, filters: VeteranFilter[], ctx: FilterContext): boolean {
-  const active = filters.filter((f) => f.active)
-  return active.length > 0 && active.every((f) => passesFilter(f, v, ctx))
+  return filters.some((f) => f.active && passesFilter(f, v, ctx))
 }
 
 const STORAGE_KEY = 'umagluer.filters'

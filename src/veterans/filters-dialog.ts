@@ -121,9 +121,18 @@ export function openFiltersDialog(
           h(
             'p',
             { class: 'hint' },
-            'Each filter sets minimums a strong veteran meets. A veteran that passes every active filter ' +
+            'Each filter sets minimums a strong veteran meets. A veteran that passes any active filter ' +
               'is hidden, leaving the weaker ones to consider for transfer. Switch a filter off to bring ' +
               'its veterans back without deleting it.',
+          ),
+          h(
+            'p',
+            { class: 'filter-warning', role: 'note' },
+            h('strong', {}, 'Heads up: '),
+            'a veteran only needs to pass one active filter to be hidden. All conditions inside a ' +
+              'filter must be met, but filters don’t combine — e.g. with a Pace Chaser filter and a ' +
+              'Late Surger filter both on, a veteran that meets either one is hidden. To require ' +
+              'several things at once, put them in the same filter.',
           ),
           list,
         ),

@@ -106,7 +106,7 @@ export function mountVeterans(
     if (!visible.length) {
       listPane.replaceChildren(
         filterNotice ?? '',
-        h('p', { class: 'empty' }, 'Every veteran passes the active filters, so all are hidden.'),
+        h('p', { class: 'empty' }, 'Every veteran passes at least one active filter, so all are hidden.'),
         notice ?? '',
         clearAll,
       )

@@ -1,6 +1,7 @@
 // Veteran list (left) and details of the selected veteran (right).
 
 import { h } from '../ui/dom.ts'
+import { portrait } from '../ui/portrait.ts'
 import { starDisplay } from '../ui/stars.ts'
 import { g1Bonus, SHARED_G1_POINTS, targetAffinities, targetAffinity } from './affinity.ts'
 import { type Catalog, characterLabel, characterOf, traineeText, whiteSparkName } from './catalog.ts'
@@ -132,8 +133,17 @@ export function mountVeterans(
                   render()
                 },
               },
-              h('span', { class: 'vet-name' }, t.name),
-              h('span', { class: 'vet-title' }, t.title),
+              h(
+                'span',
+                { class: 'vet-head' },
+                portrait(charOf(v.traineeId), 'md'),
+                h(
+                  'span',
+                  { class: 'vet-head-text' },
+                  h('span', { class: 'vet-name' }, t.name),
+                  h('span', { class: 'vet-title' }, t.title),
+                ),
+              ),
               h(
                 'span',
                 { class: 'vet-chips', title: 'Total stars across the veteran and its parents' },
@@ -166,7 +176,12 @@ export function mountVeterans(
         h(
           'header',
           { class: 'detail-header' },
-          h('div', {}, h('h2', {}, t.name), h('p', { class: 'muted' }, t.title)),
+          h(
+            'div',
+            { class: 'detail-title' },
+            portrait(charOf(v.traineeId), 'lg'),
+            h('div', {}, h('h2', {}, t.name), h('p', { class: 'muted' }, t.title)),
+          ),
           h(
             'button',
             {
@@ -219,7 +234,12 @@ export function mountVeterans(
       'section',
       { class: 'parent-card' },
       h('h4', {}, `Parent ${n}`),
-      h('p', { class: 'parent-name' }, t.name, ' ', h('span', { class: 'muted' }, t.title)),
+      h(
+        'p',
+        { class: 'parent-name' },
+        portrait(charOf(p.traineeId)),
+        h('span', {}, t.name, ' ', h('span', { class: 'muted' }, t.title)),
+      ),
       h('ul', { class: 'sparks' }, ...allSparks(p)),
       g1WinsLine(p.g1Wins),
     )
@@ -233,7 +253,9 @@ export function mountVeterans(
         'span',
         { class: 'vet-affinity' },
         h('span', { class: 'affinity-score' }, best.total),
-        h('span', { class: 'muted' }, ` affinity · best for ${characterLabel(catalog, best.targetCharacterId)}`),
+        h('span', { class: 'muted' }, ' affinity · best for '),
+        portrait(best.targetCharacterId, 'xs'),
+        h('span', { class: 'muted' }, ` ${characterLabel(catalog, best.targetCharacterId)}`),
       )
     }
     return h(
@@ -247,9 +269,11 @@ export function mountVeterans(
   function affinityDetail(v: Veteran) {
     const bonus = g1Bonus(v)
     const g1Rows = bonus.parents.map((p, i) => {
-      const who = p ? traineeText(catalog, p.parent.traineeId).name : 'not set'
+      const who = p
+        ? [portrait(charOf(p.parent.traineeId), 'xs'), ` ${traineeText(catalog, p.parent.traineeId).name}`]
+        : ['not set']
       const shared = p?.shared.length ? p.shared.join(', ') : 'no shared G1 wins'
-      return h('li', {}, `Parent ${i + 1} (${who}): `, h('span', { class: 'muted' }, shared), ` +${p?.points ?? 0}`)
+      return h('li', {}, `Parent ${i + 1} (`, ...who, '): ', h('span', { class: 'muted' }, shared), ` +${p?.points ?? 0}`)
     })
 
     const g1Part = h(
@@ -297,7 +321,7 @@ export function mountVeterans(
           h(
             'tr',
             {},
-            h('th', { scope: 'row' }, characterLabel(catalog, t)),
+            h('th', { scope: 'row' }, h('span', { class: 'with-portrait' }, portrait(t), characterLabel(catalog, t))),
             ...(a
               ? [
                   h('td', {}, a.direct),

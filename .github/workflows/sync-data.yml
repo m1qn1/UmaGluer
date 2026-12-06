@@ -50,11 +50,13 @@ jobs:
           token: ${{ secrets.DATA_SYNC_TOKEN || github.token }}
           branch: bot/gametora-sync
           delete-branch: true
-          add-paths: src/data/generated/**
+          add-paths: |
+            src/data/generated/**
+            public/portraits/**
           commit-message: 'chore(data): sync global game data from GameTora'
           title: 'chore(data): sync global game data from GameTora'
           body: |
-            Automated update of `src/data/generated/` from [GameTora](https://gametora.com/umamusume) (global server only).
+            Automated update of `src/data/generated/` (and new character portraits in `public/portraits/`) from [GameTora](https://gametora.com/umamusume) (global server only).
 
             Check the diff for new trainees, skills or G1 races, then merge to deploy.
             Warnings, if any, are in the workflow run summary.

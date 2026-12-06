@@ -7,6 +7,8 @@ export interface ComboOption {
   detail?: string
   /** Text placed in the input once chosen. Defaults to `label`. */
   inputText?: string
+  /** Builds an icon shown before the label, and in the input once chosen. */
+  icon?: () => Node
 }
 
 interface ComboConfig {
@@ -36,13 +38,21 @@ export function combobox(cfg: ComboConfig) {
     placeholder: cfg.placeholder,
   })
   const list = h('ul', { id: listId, class: 'combo-list', role: 'listbox', hidden: true })
-  const el = h('div', { class: 'combo' }, input, list)
+  const iconSlot = h('span', { class: 'combo-icon', hidden: true })
+  const el = h('div', { class: 'combo' }, iconSlot, input, list)
 
   let selected: ComboOption | null = null
   let matches: ComboOption[] = []
   let active = -1
 
   const textOf = (o: ComboOption) => o.inputText ?? o.label
+
+  function showIcon() {
+    const icon = selected?.icon?.()
+    iconSlot.replaceChildren(icon ?? '')
+    iconSlot.hidden = !icon
+    el.classList.toggle('combo-has-icon', !!icon)
+  }
 
   function validate() {
     input.setCustomValidity(
@@ -80,7 +90,7 @@ export function combobox(cfg: ComboConfig) {
                 choose(o)
               },
             },
-            h('span', { class: 'combo-label' }, o.label),
+            h('span', { class: 'combo-main' }, o.icon?.() ?? null, h('span', { class: 'combo-label' }, o.label)),
             o.detail ? h('span', { class: 'combo-detail' }, o.detail) : null,
           ),
         ),
@@ -119,6 +129,7 @@ export function combobox(cfg: ComboConfig) {
     selected = o
     input.value = textOf(o)
     validate()
+    showIcon()
     close()
     if (changed) cfg.onChange(o)
   }
@@ -137,6 +148,7 @@ export function combobox(cfg: ComboConfig) {
     if (selected) {
       selected = null
       validate()
+      showIcon()
       cfg.onChange(null)
     }
     open()

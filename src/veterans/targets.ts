@@ -3,6 +3,7 @@
 
 import { combobox } from '../ui/combobox.ts'
 import { h, uid } from '../ui/dom.ts'
+import { portrait } from '../ui/portrait.ts'
 import { type Catalog, characterLabel } from './catalog.ts'
 
 export function openTargetsDialog(catalog: Catalog, initial: number[], onChange: (targets: number[]) => void): void {
@@ -22,7 +23,11 @@ export function openTargetsDialog(catalog: Catalog, initial: number[], onChange:
 
   function makeCombo() {
     const c = combobox({
-      options: catalog.characters.map((ch) => ({ value: String(ch.id), label: ch.name })),
+      options: catalog.characters.map((ch) => ({
+        value: String(ch.id),
+        label: ch.name,
+        icon: () => portrait(ch.id),
+      })),
       placeholder: 'Add a trainee…',
       isAvailable: (o) => !targets.includes(Number(o.value)),
       onChange: (o) => {
@@ -45,6 +50,7 @@ export function openTargetsDialog(catalog: Catalog, initial: number[], onChange:
             h(
               'li',
               { class: 'target-chip' },
+              portrait(id, 'xs'),
               h('span', {}, characterLabel(catalog, id)),
               h(
                 'button',

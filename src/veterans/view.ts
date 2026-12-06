@@ -21,6 +21,8 @@ import {
   saveTargets,
   saveVeterans,
   sortByAcquired,
+  sortKeyBelow,
+  sortTime,
   type Stars,
   type Veteran,
 } from './model.ts'
@@ -59,7 +61,13 @@ export function mountVeterans(
   /** Veterans not hidden by the active filters. */
   let visible: Veteran[] = []
   /** The veteran profile opened from the grid, if any. */
-  let profile: { dialog: HTMLDialogElement; body: HTMLElement; position: HTMLElement; id: string } | null = null
+  let profile: {
+    dialog: HTMLDialogElement
+    body: HTMLElement
+    position: HTMLElement
+    moves: HTMLElement
+    id: string
+  } | null = null
 
   function update(next: Veteran[], select: string | null) {
     veterans = sortByAcquired(next)
@@ -90,42 +98,45 @@ export function mountVeterans(
       return
     }
     const hiddenCount = veterans.length - visible.length
-    const clearAll = h(
+    const n = veterans.length
+    // Above the list, so it stays reachable however long the list gets.
+    const header = h(
       'div',
-      { class: 'list-footer' },
+      { class: 'list-header' },
+      h(
+        'p',
+        { class: 'filter-notice', role: 'status' },
+        hiddenCount ? `${hiddenCount} of ${n} hidden by active filters` : `${n} veteran${n === 1 ? '' : 's'}`,
+      ),
       h(
         'button',
         {
           type: 'button',
           class: 'btn-danger',
           onclick: () => {
-            const n = veterans.length
-            const hiddenNote = hiddenCount ? `, including ${hiddenCount} hidden by filters` : ''
-            if (!confirm(`Delete all ${n} veteran${n === 1 ? '' : 's'}${hiddenNote}? This cannot be undone.`)) return
+            const tt = veterans.filter((v) => v.ttTeam).length
+            const notes = [
+              hiddenCount ? `${hiddenCount} hidden by filters` : '',
+              tt ? `${tt} marked as TT team` : '',
+            ].filter(Boolean)
+            const including = notes.length ? `, including ${notes.join(' and ')}` : ''
+            if (!confirm(`Delete all ${n} veteran${n === 1 ? '' : 's'}${including}? This cannot be undone.`)) return
             update([], null)
           },
         },
         'Clear all',
       ),
     )
-    const filterNotice = hiddenCount
-      ? h(
-          'p',
-          { class: 'filter-notice', role: 'status' },
-          `${hiddenCount} of ${veterans.length} hidden by active filters`,
-        )
-      : null
     if (!visible.length) {
       listPane.replaceChildren(
-        filterNotice ?? '',
+        header,
         h('p', { class: 'empty' }, 'Every veteran passes at least one active filter, so all are hidden.'),
         notice ?? '',
-        clearAll,
       )
       return
     }
     listPane.replaceChildren(
-      filterNotice ?? '',
+      header,
       h(
         'ul',
         { class: 'vet-list' },
@@ -138,7 +149,7 @@ export function mountVeterans(
               'button',
               {
                 type: 'button',
-                class: 'vet-item',
+                class: `vet-item${v.ttTeam ? ' vet-item-tt' : ''}`,
                 'aria-current': v.id === selectedId ? 'true' : null,
                 onclick: () => {
                   selectedId = v.id
@@ -152,7 +163,7 @@ export function mountVeterans(
                 h(
                   'span',
                   { class: 'vet-head-text' },
-                  h('span', { class: 'vet-name' }, t.name),
+                  h('span', { class: 'vet-name' }, t.name, v.ttTeam ? ttBadge() : null),
                   h('span', { class: 'vet-title' }, t.title),
                 ),
               ),
@@ -168,7 +179,6 @@ export function mountVeterans(
         }),
       ),
       notice ?? '',
-      clearAll,
     )
   }
 
@@ -195,20 +205,39 @@ export function mountVeterans(
           'div',
           { class: 'detail-title' },
           portrait(charOf(v.traineeId), 'lg'),
-          h('div', {}, h('h2', { id: titleId }, t.name), h('p', { class: 'muted' }, t.title)),
+          h('div', {}, h('h2', { id: titleId }, t.name, v.ttTeam ? ttBadge() : null), h('p', { class: 'muted' }, t.title)),
         ),
         h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn-danger',
-            onclick: () => {
-              if (!confirm(`Delete ${t.name} ${t.title}?`)) return
-              const rest = veterans.filter((x) => x.id !== v.id)
-              update(rest, selectedId === v.id ? (rest[0]?.id ?? null) : selectedId)
+          'div',
+          { class: 'detail-actions' },
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn-ghost',
+              'aria-pressed': String(!!v.ttTeam),
+              title: v.ttTeam
+                ? 'Remove the TT team mark so this veteran can be deleted'
+                : 'Keep this veteran for Team Trials: it is greyed out and can’t be deleted',
+              onclick: () => setTtTeam(v.id, !v.ttTeam),
             },
-          },
-          'Delete',
+            v.ttTeam ? 'Remove from TT team' : 'Mark as TT team',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn-danger',
+              disabled: !!v.ttTeam,
+              title: v.ttTeam ? 'TT team veterans can’t be deleted. Remove the TT team mark first.' : null,
+              onclick: () => {
+                if (v.ttTeam || !confirm(`Delete ${t.name} ${t.title}?`)) return
+                const rest = veterans.filter((x) => x.id !== v.id)
+                update(rest, selectedId === v.id ? (rest[0]?.id ?? null) : selectedId)
+              },
+            },
+            'Delete',
+          ),
         ),
       ),
       h('h3', {}, 'Sparks'),
@@ -222,6 +251,17 @@ export function mountVeterans(
     )
   }
 
+  function setTtTeam(id: string, on: boolean) {
+    update(
+      veterans.map((x) => {
+        if (x.id !== id) return x
+        const { ttTeam: _, ...rest } = x
+        return on ? { ...rest, ttTeam: true } : rest
+      }),
+      selectedId,
+    )
+  }
+
   function renderGrid() {
     const hint = h(
       'div',
@@ -231,15 +271,17 @@ export function mountVeterans(
         {},
         'Sort your in-game veteran list by ',
         h('strong', {}, 'Date acquired, descending'),
-        ' to match this list. Veterans are ordered by the date the game recorded for imports, and by the time ' +
-          'they were added here for manual ones, so manually added veterans go to the top. A list that mixes ' +
-          'imported and manually added veterans may not match the game exactly.',
+        ' to match this list. Imported veterans are ordered by the date the game recorded. Manually added ' +
+          'ones go on top, and a batch added with “Save & add another” keeps the order you entered it in, so ' +
+          'add them from the top of the game’s list. If one ends up out of place, click it and move it.',
       ),
       h(
         'p',
         { class: 'muted' },
         h('span', { class: 'grid-legend', 'aria-hidden': 'true' }),
-        ' Red: shown in the Veterans tab, not hidden by your filters. Click an icon to see the veteran.',
+        ' Red: shown in the Veterans tab, not hidden by your filters. ',
+        h('span', { class: 'grid-legend grid-legend-tt', 'aria-hidden': 'true' }),
+        ' Grey: TT team, locked from deletion. Click an icon to see the veteran.',
       ),
     )
     if (!veterans.length) {
@@ -255,7 +297,7 @@ export function mountVeterans(
         ...veterans.map((v, i) => {
           const t = traineeText(catalog, v.traineeId)
           const flagged = shown.has(v.id)
-          const label = `${i + 1}. ${t.name} ${t.title}${flagged ? ', not hidden by filters' : ''}`
+          const label = `${i + 1}. ${t.name} ${t.title}${v.ttTeam ? ', TT team' : ''}${flagged ? ', not hidden by filters' : ''}`
           return h(
             'li',
             {},
@@ -263,7 +305,7 @@ export function mountVeterans(
               'button',
               {
                 type: 'button',
-                class: `grid-cell${flagged ? ' grid-cell-flagged' : ''}`,
+                class: `grid-cell${flagged ? ' grid-cell-flagged' : ''}${v.ttTeam ? ' grid-cell-tt' : ''}`,
                 title: label,
                 'aria-label': label,
                 onclick: () => openProfile(v.id),
@@ -281,6 +323,7 @@ export function mountVeterans(
     const titleId = uid('dialog-title')
     const body = h('div', { class: 'modal-body' })
     const position = h('span', { class: 'muted small' })
+    const moves = h('span', { class: 'profile-moves' })
     const dialog = h(
       'dialog',
       { class: 'modal', 'aria-labelledby': titleId },
@@ -290,7 +333,7 @@ export function mountVeterans(
         h(
           'header',
           { class: 'modal-header' },
-          position,
+          h('div', { class: 'profile-nav' }, position, moves),
           h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => dialog.close() }, '×'),
         ),
         body,
@@ -300,7 +343,7 @@ export function mountVeterans(
       dialog.remove()
       if (profile?.dialog === dialog) profile = null
     })
-    profile = { dialog, body, position, id }
+    profile = { dialog, body, position, moves, id }
     renderProfile(titleId)
     document.body.append(dialog)
     dialog.showModal()
@@ -317,10 +360,36 @@ export function mountVeterans(
     }
     const hidden = !visible.some((x) => x.id === v.id)
     profile.position.textContent = `#${index + 1} of ${veterans.length} by date acquired`
+    profile.moves.replaceChildren(
+      moveButton(v.id, -1, index === 0),
+      moveButton(v.id, 1, index === veterans.length - 1),
+    )
     profile.body.replaceChildren(
       hidden ? h('p', { class: 'filter-notice' }, 'Hidden by active filters in the Veterans tab.') : '',
       veteranArticle(v, titleId),
     )
+  }
+
+  function moveButton(id: string, by: -1 | 1, disabled: boolean) {
+    const label = by < 0 ? 'Move up (newer)' : 'Move down (older)'
+    return h(
+      'button',
+      { type: 'button', class: 'btn-ghost btn-small', title: label, 'aria-label': label, disabled, onclick: () => move(id, by) },
+      by < 0 ? '↑' : '↓',
+    )
+  }
+
+  /** Swaps the veteran with its neighbour in the list: -1 moves it up (newer), 1 down. */
+  function move(id: string, by: -1 | 1) {
+    const i = veterans.findIndex((v) => v.id === id)
+    const j = i + by
+    if (i < 0 || j < 0 || j >= veterans.length) return
+    const next = [...veterans]
+    const [a, b] = [next[i], next[j]]
+    // Swap their times and their slots: the sort is stable, so equal times keep the swapped slots.
+    next[i] = { ...b, sortKey: sortTime(a) }
+    next[j] = { ...a, sortKey: sortTime(b) }
+    update(next, selectedId)
   }
 
   function allSparks(p: ParentVeteran) {
@@ -493,7 +562,15 @@ export function mountVeterans(
     for (const imp of imported) {
       const i = imp.importKey === undefined ? undefined : indexByKey.get(imp.importKey)
       if (i !== undefined) {
-        next[i] = { ...imp, id: next[i].id, createdAt: next[i].createdAt }
+        // Keep the TT team mark and any manual move: they're set here, not in the game export.
+        const old = next[i]
+        next[i] = {
+          ...imp,
+          id: old.id,
+          createdAt: old.createdAt,
+          ...(old.ttTeam ? { ttTeam: true } : {}),
+          ...(old.sortKey !== undefined ? { sortKey: old.sortKey } : {}),
+        }
         updated++
         continue
       }
@@ -511,7 +588,17 @@ export function mountVeterans(
   render()
   options.onFiltersChange?.(filters.filter((f) => f.active).length)
   return {
-    openForm: () => openVeteranForm(catalog, (v) => update([...veterans, v], v.id)),
+    openForm: () => {
+      // One batch per opening of the form: the first veteran goes on top, and each one saved with
+      // "Save & add another" goes right below the previous, so copying the game's newest-first
+      // list from the top keeps its order.
+      let previousId: string | null = null
+      openVeteranForm(catalog, (v) => {
+        const added = { ...v, sortKey: sortKeyBelow(veterans, previousId) }
+        previousId = v.id
+        update([...veterans, added], v.id)
+      })
+    },
     openImport: () => openImportDialog(catalog, importVeterans),
     openTargets,
     openFilters,
@@ -534,6 +621,10 @@ function sparkTotals<T extends string>(
     .filter((o) => totals.has(o.value))
     .map((o) => ({ label: o.label, stars: totals.get(o.value)! }))
     .sort((a, b) => b.stars - a.stars)
+}
+
+function ttBadge() {
+  return h('span', { class: 'badge badge-muted tt-badge' }, 'TT team')
 }
 
 function g1WinsLine(wins: string[]) {

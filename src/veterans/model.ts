@@ -66,19 +66,43 @@ export interface Veteran extends ParentVeteran {
   importKey?: string
   /** When the game says the veteran was acquired (ISO date); only imported veterans have it. */
   acquiredAt?: string
+  /** Kept for Team Trials: shown greyed out and can't be deleted until the flag is removed. */
+  ttTeam?: boolean
+  /**
+   * Where the veteran sits in the list (epoch ms, may be fractional; larger is newer). Set for
+   * manually added veterans and for any veteran moved by hand; overrides the acquired date.
+   */
+  sortKey?: number
 }
 
-/** When the veteran was acquired: the game's date for imports, otherwise when it was added here. */
-export function acquiredTime(v: Veteran): number {
-  return Date.parse(v.acquiredAt ?? v.createdAt) || 0
+/** The veteran's place in the list: its sort key, else the game's date for imports, else when it was added here. */
+export function sortTime(v: Veteran): number {
+  return v.sortKey ?? (Date.parse(v.acquiredAt ?? v.createdAt) || 0)
 }
 
 /**
- * Newest first, like the game's veteran list sorted by "Date acquired, descending". Manually
- * added veterans are dated when they were added, so they go to the top.
+ * Newest first, like the game's veteran list sorted by "Date acquired, descending". The sort is
+ * stable, so veterans with the same time keep their saved order.
  */
 export function sortByAcquired(veterans: Veteran[]): Veteran[] {
-  return [...veterans].sort((a, b) => acquiredTime(b) - acquiredTime(a))
+  return [...veterans].sort((a, b) => sortTime(b) - sortTime(a))
+}
+
+/**
+ * A sort key that puts a new veteran right below `aboveId` in `sorted` (newest first), or on
+ * top of the whole list when `aboveId` is null or gone. The top stays a minute above the current
+ * newest (imported dates are read as UTC and can be hours ahead of the clock), leaving room for
+ * a batch to step down 1 ms at a time below it.
+ */
+export function sortKeyBelow(sorted: Veteran[], aboveId: string | null): number {
+  const i = aboveId === null ? -1 : sorted.findIndex((v) => v.id === aboveId)
+  if (i < 0) return Math.max(Date.now(), sorted.length ? sortTime(sorted[0]) + 60_000 : 0)
+  const above = sortTime(sorted[i])
+  const next = sorted[i + 1]
+  if (!next) return above - 1
+  const below = sortTime(next)
+  // Step down 1 ms when there's room, so a long batch doesn't halve the gap each time.
+  return above - 1 > below ? above - 1 : (above + below) / 2
 }
 
 export function whiteSparkKey(s: WhiteSpark): string {
@@ -118,6 +142,8 @@ function normalizeVeteran(v: Veteran): Veteran {
     createdAt: v.createdAt,
     ...(typeof v.importKey === 'string' ? { importKey: v.importKey } : {}),
     ...(typeof v.acquiredAt === 'string' ? { acquiredAt: v.acquiredAt } : {}),
+    ...(v.ttTeam === true ? { ttTeam: true } : {}),
+    ...(typeof v.sortKey === 'number' && Number.isFinite(v.sortKey) ? { sortKey: v.sortKey } : {}),
     parents: [v.parents?.[0] ? normalizeParent(v.parents[0]) : null, v.parents?.[1] ? normalizeParent(v.parents[1]) : null],
   }
 }

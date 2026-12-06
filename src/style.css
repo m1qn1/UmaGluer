@@ -115,7 +115,7 @@ select:focus-visible {
   color: var(--danger);
 }
 
-.btn-danger:hover {
+.btn-danger:hover:not(:disabled) {
   background: var(--danger);
   color: #fff;
 }
@@ -203,6 +203,23 @@ select:focus-visible {
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
 }
 
+/* TT team: greyed out, still readable and selectable. */
+.vet-item-tt {
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--muted);
+}
+
+.vet-item-tt .portrait img,
+.vet-item-tt .mini-chip {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.tt-badge {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+
 .vet-head {
   display: flex;
   align-items: center;
@@ -264,6 +281,13 @@ select:focus-visible {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .detail-title {
@@ -446,6 +470,21 @@ select:focus-visible {
 .hint {
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.form-note {
+  font-size: 0.85rem;
+  padding: 8px 12px;
+  border: 1px solid var(--warn-border);
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.form-note-ok {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--fg);
 }
 
 .trainee-fields,
@@ -733,12 +772,23 @@ select {
 
 /* Filters */
 
-.list-footer {
+.list-header {
   display: flex;
-  justify-content: flex-end;
-  padding: 8px 4px 4px;
-  margin-top: 8px;
-  border-top: 1px solid var(--border);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.list-header .filter-notice {
+  padding: 0 8px;
+}
+
+.list-header .btn-danger {
+  padding: 0.25em 0.75em;
+  font-size: 0.85rem;
 }
 
 .filter-notice {
@@ -1020,6 +1070,22 @@ a.btn-ghost:focus-visible {
   background: rgb(220 40 40 / 0.55);
 }
 
+.grid-legend-tt {
+  background: color-mix(in srgb, var(--muted) 70%, transparent);
+}
+
+/* Grid profile: position and move buttons, left of the close button. */
+.profile-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-moves {
+  display: flex;
+  gap: 4px;
+}
+
 .vet-grid {
   list-style: none;
   margin: 0;
@@ -1057,6 +1123,20 @@ a.btn-ghost:focus-visible {
   inset: 0;
   border-radius: 50%;
   background: rgb(220 40 40 / 0.55);
+}
+
+/* TT team: a grey, desaturated icon; it replaces the red cover. */
+.grid-cell-tt .portrait img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.grid-cell-tt .portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
 }
 
 .grid-pos {

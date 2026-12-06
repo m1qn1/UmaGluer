@@ -16,7 +16,11 @@ import {
   type WhiteSpark,
 } from './model.ts'
 
-export function openVeteranForm(catalog: Catalog, onCreate: (veteran: Veteran) => void): void {
+/**
+ * Opens the form. "Save & add another" calls `onCreate` and reopens it with `added` naming the
+ * veteran just saved, so the caller can keep one batch going (each one goes below the last).
+ */
+export function openVeteranForm(catalog: Catalog, onCreate: (veteran: Veteran) => void, added?: string): void {
   const traineeOptions: ComboOption[] = catalog.trainees.map((t) => ({
     value: String(t.id),
     label: t.name,
@@ -63,6 +67,21 @@ export function openVeteranForm(catalog: Catalog, onCreate: (veteran: Veteran) =
     h(
       'div',
       { class: 'modal-body' },
+      added
+        ? h(
+            'p',
+            { class: 'form-note form-note-ok', role: 'status' },
+            `Added ${added}. The next veteran goes right below it.`,
+          )
+        : h(
+            'p',
+            { class: 'form-note' },
+            'Adding several veterans? Sort the in-game veteran list by ',
+            h('strong', {}, 'Date acquired, descending'),
+            ' and add them from the top, using ',
+            h('strong', {}, 'Save & add another'),
+            '. The first one goes on top here and each next one right below it, matching the game.',
+          ),
       section(
         'Veteran',
         veteran.el,
@@ -93,7 +112,8 @@ export function openVeteranForm(catalog: Catalog, onCreate: (veteran: Veteran) =
       { class: 'modal-footer' },
       error,
       h('button', { type: 'button', class: 'btn-ghost', onclick: () => dialog.close() }, 'Cancel'),
-      h('button', { type: 'submit', class: 'btn-primary' }, 'Create'),
+      h('button', { type: 'submit', class: 'btn-ghost', value: 'another' }, 'Save & add another'),
+      h('button', { type: 'submit', class: 'btn-primary' }, added ? 'Create & close' : 'Create'),
     ),
   )
 
@@ -113,6 +133,10 @@ export function openVeteranForm(catalog: Catalog, onCreate: (veteran: Veteran) =
 
     onCreate({ id: crypto.randomUUID(), createdAt: new Date().toISOString(), ...main, parents: [p1, p2] })
     dialog.close()
+    if ((e.submitter as HTMLButtonElement | null)?.value === 'another') {
+      const t = catalog.traineeById.get(main.traineeId)
+      openVeteranForm(catalog, onCreate, t ? `${t.name} ${t.title}` : 'the veteran')
+    }
   }
 
   dialog.append(form)

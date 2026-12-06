@@ -1,5 +1,5 @@
 import './style.css'
-import { h } from './ui/dom.ts'
+import { h, uid } from './ui/dom.ts'
 import { loadCatalog } from './veterans/catalog.ts'
 import { mountVeterans } from './veterans/view.ts'
 
@@ -17,15 +17,48 @@ const feedbackLink = h(
 )
 const listPane = h('aside', { class: 'list-pane', 'aria-label': 'Veterans' }, h('p', { class: 'empty' }, 'Loading game data…'))
 const detailPane = h('section', { class: 'detail-pane', 'aria-label': 'Veteran details' })
+const gridPane = h('section', { class: 'grid-pane' }, h('p', { class: 'empty' }, 'Loading game data…'))
+
+const tabs = [
+  { label: 'Veterans', panel: h('main', { class: 'layout' }, listPane, detailPane) },
+  { label: 'List view', panel: h('main', { class: 'grid-layout' }, gridPane) },
+].map(({ label, panel }) => {
+  const tab = h('button', { type: 'button', role: 'tab', class: 'tab', id: uid('tab') }, label)
+  panel.setAttribute('role', 'tabpanel')
+  panel.setAttribute('aria-labelledby', tab.id)
+  return { tab, panel }
+})
+
+function selectTab(index: number) {
+  tabs.forEach(({ tab, panel }, i) => {
+    tab.setAttribute('aria-selected', String(i === index))
+    tab.tabIndex = i === index ? 0 : -1
+    panel.hidden = i !== index
+  })
+}
+
+tabs.forEach(({ tab }, i) => {
+  tab.addEventListener('click', () => selectTab(i))
+  // Arrow keys move between tabs, as in other tab lists.
+  tab.addEventListener('keydown', (e) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    const next = (i + step + tabs.length) % tabs.length
+    selectTab(next)
+    tabs[next].tab.focus()
+  })
+})
+selectTab(0)
 
 app.replaceChildren(
   h('header', { class: 'topbar' }, importButton, feedbackLink, filtersButton, targetsButton, addButton),
-  h('main', { class: 'layout' }, listPane, detailPane),
+  h('nav', { class: 'tabs', role: 'tablist', 'aria-label': 'Views' }, ...tabs.map((t) => t.tab)),
+  ...tabs.map((t) => t.panel),
 )
 
 loadCatalog()
   .then((catalog) => {
-    const veterans = mountVeterans(listPane, detailPane, catalog, {
+    const veterans = mountVeterans({ list: listPane, detail: detailPane, grid: gridPane }, catalog, {
       onFiltersChange: (active) => {
         filterCount.textContent = String(active)
         filterCount.hidden = active === 0
@@ -39,7 +72,7 @@ loadCatalog()
     targetsButton.addEventListener('click', veterans.openTargets)
   })
   .catch((err: unknown) => {
-    listPane.replaceChildren(
-      h('p', { class: 'empty' }, `Could not load game data: ${err instanceof Error ? err.message : String(err)}`),
-    )
+    const message = `Could not load game data: ${err instanceof Error ? err.message : String(err)}`
+    listPane.replaceChildren(h('p', { class: 'empty' }, message))
+    gridPane.replaceChildren(h('p', { class: 'empty' }, message))
   })

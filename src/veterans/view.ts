@@ -1,6 +1,7 @@
-// Veteran list (left) and details of the selected veteran (right).
+// Veteran list (left) and details of the selected veteran (right), plus the icon grid that
+// mirrors the game's veteran list.
 
-import { h } from '../ui/dom.ts'
+import { h, uid } from '../ui/dom.ts'
 import { portrait } from '../ui/portrait.ts'
 import { starDisplay } from '../ui/stars.ts'
 import { g1Bonus, SHARED_G1_POINTS, targetAffinities, targetAffinity } from './affinity.ts'
@@ -19,6 +20,7 @@ import {
   pinkLabel,
   saveTargets,
   saveVeterans,
+  sortByAcquired,
   type Stars,
   type Veteran,
 } from './model.ts'
@@ -30,9 +32,15 @@ export interface VeteransOptions {
   onFiltersChange?: (activeCount: number) => void
 }
 
+export interface VeteransPanes {
+  list: HTMLElement
+  detail: HTMLElement
+  /** The icon grid of every veteran, in the game's "Date acquired, descending" order. */
+  grid: HTMLElement
+}
+
 export function mountVeterans(
-  listPane: HTMLElement,
-  detailPane: HTMLElement,
+  { list: listPane, detail: detailPane, grid: gridPane }: VeteransPanes,
   catalog: Catalog,
   options: VeteransOptions = {},
 ) {
@@ -50,9 +58,11 @@ export function mountVeterans(
   }
   /** Veterans not hidden by the active filters. */
   let visible: Veteran[] = []
+  /** The veteran profile opened from the grid, if any. */
+  let profile: { dialog: HTMLDialogElement; body: HTMLElement; position: HTMLElement; id: string } | null = null
 
   function update(next: Veteran[], select: string | null) {
-    veterans = next
+    veterans = sortByAcquired(next)
     selectedId = select
     saveFailed = !saveVeterans(veterans)
     render()
@@ -64,6 +74,8 @@ export function mountVeterans(
     if (!visible.some((v) => v.id === selectedId)) selectedId = visible[0]?.id ?? null
     renderList()
     renderDetail()
+    renderGrid()
+    renderProfile()
   }
 
   function renderList() {
@@ -168,43 +180,146 @@ export function mountVeterans(
       )
       return
     }
+    detailPane.replaceChildren(veteranArticle(v))
+  }
+
+  function veteranArticle(v: Veteran, titleId?: string) {
     const t = traineeText(catalog, v.traineeId)
-    detailPane.replaceChildren(
+    return h(
+      'article',
+      { class: 'vet-detail' },
       h(
-        'article',
-        { class: 'vet-detail' },
+        'header',
+        { class: 'detail-header' },
+        h(
+          'div',
+          { class: 'detail-title' },
+          portrait(charOf(v.traineeId), 'lg'),
+          h('div', {}, h('h2', { id: titleId }, t.name), h('p', { class: 'muted' }, t.title)),
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn-danger',
+            onclick: () => {
+              if (!confirm(`Delete ${t.name} ${t.title}?`)) return
+              const rest = veterans.filter((x) => x.id !== v.id)
+              update(rest, selectedId === v.id ? (rest[0]?.id ?? null) : selectedId)
+            },
+          },
+          'Delete',
+        ),
+      ),
+      h('h3', {}, 'Sparks'),
+      h('ul', { class: 'sparks' }, ...allSparks(v)),
+      v.white.length ? null : h('p', { class: 'muted small' }, 'No white sparks.'),
+      g1WinsLine(v.g1Wins),
+      h('h3', {}, 'Affinity'),
+      affinityDetail(v),
+      h('h3', {}, 'Parents'),
+      h('div', { class: 'parent-grid' }, ...v.parents.map((p, i) => parentCard(p, i + 1))),
+    )
+  }
+
+  function renderGrid() {
+    const hint = h(
+      'div',
+      { class: 'grid-hint small' },
+      h(
+        'p',
+        {},
+        'Sort your in-game veteran list by ',
+        h('strong', {}, 'Date acquired, descending'),
+        ' to match this list. Veterans are ordered by the date the game recorded for imports, and by the time ' +
+          'they were added here for manual ones, so manually added veterans go to the top. A list that mixes ' +
+          'imported and manually added veterans may not match the game exactly.',
+      ),
+      h(
+        'p',
+        { class: 'muted' },
+        h('span', { class: 'grid-legend', 'aria-hidden': 'true' }),
+        ' Red: shown in the Veterans tab, not hidden by your filters. Click an icon to see the veteran.',
+      ),
+    )
+    if (!veterans.length) {
+      gridPane.replaceChildren(hint, h('p', { class: 'empty' }, 'No veterans yet.'))
+      return
+    }
+    const shown = new Set(visible.map((v) => v.id))
+    gridPane.replaceChildren(
+      hint,
+      h(
+        'ol',
+        { class: 'vet-grid' },
+        ...veterans.map((v, i) => {
+          const t = traineeText(catalog, v.traineeId)
+          const flagged = shown.has(v.id)
+          const label = `${i + 1}. ${t.name} ${t.title}${flagged ? ', not hidden by filters' : ''}`
+          return h(
+            'li',
+            {},
+            h(
+              'button',
+              {
+                type: 'button',
+                class: `grid-cell${flagged ? ' grid-cell-flagged' : ''}`,
+                title: label,
+                'aria-label': label,
+                onclick: () => openProfile(v.id),
+              },
+              portrait(charOf(v.traineeId), 'xl'),
+              h('span', { class: 'grid-pos', 'aria-hidden': 'true' }, i + 1),
+            ),
+          )
+        }),
+      ),
+    )
+  }
+
+  function openProfile(id: string) {
+    const titleId = uid('dialog-title')
+    const body = h('div', { class: 'modal-body' })
+    const position = h('span', { class: 'muted small' })
+    const dialog = h(
+      'dialog',
+      { class: 'modal', 'aria-labelledby': titleId },
+      h(
+        'div',
+        { class: 'modal-form' },
         h(
           'header',
-          { class: 'detail-header' },
-          h(
-            'div',
-            { class: 'detail-title' },
-            portrait(charOf(v.traineeId), 'lg'),
-            h('div', {}, h('h2', {}, t.name), h('p', { class: 'muted' }, t.title)),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              class: 'btn-danger',
-              onclick: () => {
-                if (!confirm(`Delete ${t.name} ${t.title}?`)) return
-                const rest = veterans.filter((x) => x.id !== v.id)
-                update(rest, rest[0]?.id ?? null)
-              },
-            },
-            'Delete',
-          ),
+          { class: 'modal-header' },
+          position,
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => dialog.close() }, '×'),
         ),
-        h('h3', {}, 'Sparks'),
-        h('ul', { class: 'sparks' }, ...allSparks(v)),
-        v.white.length ? null : h('p', { class: 'muted small' }, 'No white sparks.'),
-        g1WinsLine(v.g1Wins),
-        h('h3', {}, 'Affinity'),
-        affinityDetail(v),
-        h('h3', {}, 'Parents'),
-        h('div', { class: 'parent-grid' }, ...v.parents.map((p, i) => parentCard(p, i + 1))),
+        body,
       ),
+    )
+    dialog.addEventListener('close', () => {
+      dialog.remove()
+      if (profile?.dialog === dialog) profile = null
+    })
+    profile = { dialog, body, position, id }
+    renderProfile(titleId)
+    document.body.append(dialog)
+    dialog.showModal()
+  }
+
+  /** Refreshes the open profile after a change, or closes it when its veteran was deleted. */
+  function renderProfile(titleId = profile?.dialog.getAttribute('aria-labelledby') ?? undefined) {
+    if (!profile) return
+    const index = veterans.findIndex((x) => x.id === profile!.id)
+    const v = veterans[index]
+    if (!v) {
+      profile.dialog.close()
+      return
+    }
+    const hidden = !visible.some((x) => x.id === v.id)
+    profile.position.textContent = `#${index + 1} of ${veterans.length} by date acquired`
+    profile.body.replaceChildren(
+      hidden ? h('p', { class: 'filter-notice' }, 'Hidden by active filters in the Veterans tab.') : '',
+      veteranArticle(v, titleId),
     )
   }
 
@@ -367,12 +482,12 @@ export function mountVeterans(
     })
   }
 
-  /** Adds imported veterans, replacing ones imported before (same import key) in place. */
+  /** Adds imported veterans, replacing ones imported before (same import key). */
   function importVeterans(imported: ImportedVeteran[]): ImportOutcome {
     const next = [...veterans]
     const indexByKey = new Map(next.flatMap((v, i) => (v.importKey ? [[v.importKey, i] as const] : [])))
     const createdAt = new Date().toISOString()
-    let firstAdded: string | null = null
+    const addedIds = new Set<string>()
     let added = 0
     let updated = 0
     for (const imp of imported) {
@@ -385,10 +500,11 @@ export function mountVeterans(
       const v: Veteran = { ...imp, id: crypto.randomUUID(), createdAt }
       if (v.importKey) indexByKey.set(v.importKey, next.length)
       next.push(v)
-      firstAdded ??= v.id
+      addedIds.add(v.id)
       added++
     }
-    update(next, firstAdded ?? selectedId)
+    // Select the newest added veteran, which is the first of them in the sorted list.
+    update(next, sortByAcquired(next).find((v) => addedIds.has(v.id))?.id ?? selectedId)
     return { added, updated }
   }
 

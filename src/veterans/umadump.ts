@@ -27,6 +27,8 @@ interface RawVeteran extends RawUmamusume {
   viewer_id?: unknown
   trained_chara_id?: unknown
   succession_chara_array?: unknown
+  /** When the veteran was acquired, e.g. "2024-06-20 12:34:56". */
+  create_time?: unknown
 }
 
 // Factor group ids of the fixed spark kinds (factor id = group * 100 + stars).
@@ -114,7 +116,13 @@ export async function readUmadump(json: unknown, catalog: Catalog): Promise<Umad
       isInt(raw.viewer_id) && isInt(raw.trained_chara_id)
         ? `umadump:${raw.viewer_id}:${raw.trained_chara_id}`
         : undefined
-    result.veterans.push({ ...main, parents, ...(importKey ? { importKey } : {}) })
+    const acquiredAt = acquiredAtOf(raw.create_time)
+    result.veterans.push({
+      ...main,
+      parents,
+      ...(importKey ? { importKey } : {}),
+      ...(acquiredAt ? { acquiredAt } : {}),
+    })
   })
   return result
 }
@@ -146,6 +154,23 @@ function factorIdsOf(raw: RawUmamusume): number[] | null {
     return raw.factor_info_array.flatMap((f: unknown) => (isObject(f) && isInt(f.factor_id) ? [f.factor_id] : []))
   }
   return null
+}
+
+/**
+ * The record's acquisition date as an ISO string. The game writes "YYYY-MM-DD HH:MM:SS"
+ * without a time zone, read here as UTC; Unix timestamps (seconds or ms) are accepted too.
+ */
+function acquiredAtOf(value: unknown): string | undefined {
+  let ms = NaN
+  const text = typeof value === 'string' ? value.trim() : ''
+  if (typeof value === 'number' || /^\d+$/.test(text)) {
+    const n = Number(value)
+    if (n > 0) ms = n < 1e12 ? n * 1000 : n
+  } else if (text) {
+    const iso = text.replace(' ', 'T')
+    ms = Date.parse(/(?:Z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : `${iso}Z`)
+  }
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined
 }
 
 function traineeName(catalog: Catalog, traineeId: number) {

@@ -3,6 +3,7 @@
 import type { Trainee } from '../data/index.ts'
 import { combobox, type ComboOption } from '../ui/combobox.ts'
 import { h, uid } from '../ui/dom.ts'
+import { portrait } from '../ui/portrait.ts'
 import { starPicker } from '../ui/stars.ts'
 import { type Catalog, type RaceOption, uniqueSkill } from './catalog.ts'
 import {
@@ -21,6 +22,7 @@ export function openVeteranForm(catalog: Catalog, onCreate: (veteran: Veteran) =
     label: t.name,
     detail: t.title,
     inputText: `${t.name} ${t.title}`,
+    icon: () => portrait(t.characterId),
   }))
   const whiteOptions: ComboOption[] = [
     ...catalog.whiteSkills.map((s) => ({

@@ -9,6 +9,9 @@
 // Generated files are only rewritten when their content changes, so a run with no
 // global changes leaves the working tree clean (and the workflow opens no PR).
 //
+// Also downloads a portrait per character into public/portraits/<characterId>.png. Portraits
+// already there are kept, so this costs 1 request per new character.
+//
 // Env:
 //   SYNC_USER_AGENT  User-Agent sent to GameTora (default: umagluer)
 //   ALLOW_SHRINK=1   accept a sync where a dataset shrinks by more than 10%
@@ -35,6 +38,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT_DIR = join(ROOT, 'src/data/generated')
 const CACHE_DIR = join(ROOT, '.cache/gametora')
 const STATE_FILE = join(CACHE_DIR, 'state.json')
+const PORTRAIT_DIR = join(ROOT, 'public/portraits')
 
 const BASE = 'https://gametora.com'
 const MANIFEST_URL = `${BASE}/data/manifests/umamusume.json`
@@ -112,6 +116,28 @@ async function fetchJson(url: string): Promise<unknown> {
       const type = res.headers.get('content-type') ?? ''
       if (!type.includes('json')) throw new Error(`Expected JSON from ${url}, got ${type}`)
       return await res.json()
+    } catch (err) {
+      lastError = err
+      if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 5_000))
+    }
+  }
+  throw lastError
+}
+
+/** Downloads an image, or returns null when GameTora has none at that URL. */
+async function fetchImage(url: string): Promise<Uint8Array | null> {
+  let lastError: unknown
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'image/png' },
+        signal: AbortSignal.timeout(30_000),
+      })
+      if (res.status === 404) return null
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
+      const type = res.headers.get('content-type') ?? ''
+      if (!type.startsWith('image/png')) throw new Error(`Expected a PNG from ${url}, got ${type}`)
+      return new Uint8Array(await res.arrayBuffer())
     } catch (err) {
       lastError = err
       if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 5_000))
@@ -433,6 +459,28 @@ function buildWinSaddles(rawRaces: RawRace[], g1Races: G1Race[]): WinSaddle[] {
   return out
 }
 
+// ---------------------------------------------------------------- portraits
+
+/** Downloads the portrait of every character that doesn't have one yet. Returns how many it added. */
+async function syncPortraits(trainees: Trainee[]): Promise<number> {
+  await mkdir(PORTRAIT_DIR, { recursive: true })
+  const have = new Set(await readdir(PORTRAIT_DIR))
+  const missing = [...new Set(trainees.map((t) => t.characterId))].filter((id) => !have.has(`${id}.png`))
+  let added = 0
+  // One at a time, to go easy on GameTora.
+  for (const id of missing.sort((a, b) => a - b)) {
+    const png = await fetchImage(`${BASE}/images/umamusume/characters/icons/chr_icon_${id}.png`)
+    if (!png) {
+      warn(`GameTora has no portrait for character ${id}; the app shows a placeholder`)
+      continue
+    }
+    await writeFile(join(PORTRAIT_DIR, `${id}.png`), png)
+    added++
+  }
+  if (added) console.log(`Downloaded ${added} portrait(s).`)
+  return added
+}
+
 // ---------------------------------------------------------------- checks
 
 const MINIMUMS = { trainees: 50, skills: 300, g1Races: 20, affinityGroups: 500, skillFactors: 200, winSaddles: 20 }
@@ -484,7 +532,10 @@ async function main() {
   const state = await readJson<{ hashes: Record<string, string> }>(STATE_FILE)
   const unchanged = SOURCE_KEYS.every((k) => state?.hashes[k] === hashes[k])
   if (unchanged && existsSync(join(OUT_DIR, 'meta.json'))) {
-    console.log('GameTora data unchanged since the last sync; nothing to do.')
+    // Still fill in portraits, e.g. after one failed to download or on a fresh checkout.
+    const trainees = await readJson<Trainee[]>(join(OUT_DIR, 'trainees.json'))
+    const added = trainees ? await syncPortraits(trainees) : 0
+    if (!added) console.log('GameTora data unchanged since the last sync; nothing to do.')
     return
   }
 
@@ -523,6 +574,7 @@ async function main() {
     (await writeIfChanged(join(OUT_DIR, 'spark-factors.json'), sparkFactors)) && 'spark factors',
     (await writeIfChanged(join(OUT_DIR, 'win-saddles.json'), winSaddles)) && 'G1 saddles',
   ].filter(Boolean)
+  const portraitsAdded = await syncPortraits(trainees)
 
   if (changed.length || !previousMeta) {
     const meta: DataMeta = {
@@ -536,8 +588,9 @@ async function main() {
 
   await writeFile(STATE_FILE, JSON.stringify({ hashes }, null, 2))
 
-  const summary = changed.length
-    ? `Updated ${changed.join(', ')}: ${counts.trainees} trainees, ${counts.skills} skills, ` +
+  const updated = [...changed, portraitsAdded && `${portraitsAdded} portrait(s)`].filter(Boolean)
+  const summary = updated.length
+    ? `Updated ${updated.join(', ')}: ${counts.trainees} trainees, ${counts.skills} skills, ` +
       `${counts.g1Races} G1 races, ${counts.affinityGroups} affinity groups.`
     : 'GameTora files changed, but the global data is the same; nothing to commit.'
   console.log(summary)

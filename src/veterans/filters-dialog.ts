@@ -377,7 +377,7 @@ function magnitudeInput(scope: FilterScope, label: string) {
     'aria-label': label,
   })
   return {
-    el: h('span', { class: 'inline-row' }, input, h('span', { class: 'star-suffix', 'aria-hidden': 'true' }, '★')),
+    el: h('span', { class: 'inline-row' }, input, h('span', { class: 'star-icon on star-suffix', 'aria-hidden': 'true' })),
     get value(): number {
       return input.valueAsNumber
     },

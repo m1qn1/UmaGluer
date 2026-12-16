@@ -20,7 +20,7 @@ export function starPicker(label: string, initial: Stars = 1) {
         paint()
       },
     })
-    return h('label', { class: 'star', title: `${n} star${n > 1 ? 's' : ''}` }, input, h('span', { 'aria-hidden': 'true' }, '★'))
+    return h('label', { class: 'star', title: `${n} star${n > 1 ? 's' : ''}` }, input, h('span', { class: 'star-icon', 'aria-hidden': 'true' }))
   })
   el.append(...labels)
 
@@ -37,12 +37,11 @@ export function starPicker(label: string, initial: Stars = 1) {
   }
 }
 
-/** Read-only star display, e.g. ★★☆. */
+/** Read-only star display: three game-style star icons, the first `stars` of them lit. */
 export function starDisplay(stars: Stars) {
   return h(
     'span',
     { class: 'star-display', role: 'img', 'aria-label': `${stars} of 3 stars` },
-    h('span', { class: 'on', 'aria-hidden': 'true' }, '★'.repeat(stars)),
-    h('span', { 'aria-hidden': 'true' }, '★'.repeat(3 - stars)),
+    ...STAR_VALUES.map((n) => h('span', { class: n <= stars ? 'star-icon on' : 'star-icon', 'aria-hidden': 'true' })),
   )
 }

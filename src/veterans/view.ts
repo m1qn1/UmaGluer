@@ -86,15 +86,34 @@ export function mountVeterans(
     renderProfile()
   }
 
+  /** First-run screen: what the app is for and the two ways to get veterans in. */
+  function emptyState() {
+    return h(
+      'div',
+      { class: 'empty-state' },
+      h('div', { class: 'empty-art', 'aria-hidden': 'true' }, '🐎'),
+      h('h2', {}, 'No veterans yet'),
+      h(
+        'p',
+        { class: 'muted' },
+        'Bring in your veteran list to compare sparks and affinity, and find the ones safe to transfer.',
+      ),
+      h(
+        'div',
+        { class: 'empty-actions' },
+        h('button', { type: 'button', class: 'btn-primary btn-large', onclick: () => api.openImport() }, 'Import umadump JSON'),
+        h('button', { type: 'button', class: 'btn-ghost btn-large', onclick: () => api.openForm() }, '+ Add by hand'),
+      ),
+    )
+  }
+
   function renderList() {
     const notice = saveFailed
       ? h('p', { class: 'notice', role: 'status' }, "This browser blocked saving, so changes will be lost on reload.")
       : null
     if (!veterans.length) {
-      listPane.replaceChildren(
-        h('p', { class: 'empty' }, 'No veterans yet. Use “Add veteran” to create one, or import them from umadump.'),
-        notice ?? '',
-      )
+      listPane.replaceChildren(emptyState(), notice ?? '')
+      detailPane.hidden = true
       return
     }
     const hiddenCount = veterans.length - visible.length
@@ -106,13 +125,15 @@ export function mountVeterans(
       h(
         'p',
         { class: 'filter-notice', role: 'status' },
-        hiddenCount ? `${hiddenCount} of ${n} hidden by active filters` : `${n} veteran${n === 1 ? '' : 's'}`,
+        hiddenCount
+          ? h('span', {}, h('strong', {}, n - hiddenCount), ` to review · ${hiddenCount} kept by filters`)
+          : h('span', {}, h('strong', {}, n), ` veteran${n === 1 ? '' : 's'}`),
       ),
       h(
         'button',
         {
           type: 'button',
-          class: 'btn-danger',
+          class: 'btn-text-danger',
           onclick: () => {
             const tt = veterans.filter((v) => v.ttTeam).length
             const notes = [
@@ -183,6 +204,7 @@ export function mountVeterans(
   }
 
   function renderDetail() {
+    detailPane.hidden = !veterans.length
     const v = veterans.find((x) => x.id === selectedId)
     if (!v) {
       detailPane.replaceChildren(
@@ -268,6 +290,17 @@ export function mountVeterans(
       { class: 'grid-hint small' },
       h(
         'p',
+        { class: 'grid-legend-row' },
+        h('span', { class: 'legend-item' }, h('span', { class: 'grid-legend', 'aria-hidden': 'true' }), 'To review (not kept by filters)'),
+        h('span', { class: 'legend-item' }, h('span', { class: 'grid-legend grid-legend-tt', 'aria-hidden': 'true' }), 'TT team, locked'),
+        h('span', { class: 'legend-item muted' }, 'Click an icon to open the veteran'),
+      ),
+      h(
+        'details',
+        { class: 'hint-box' },
+        h('summary', {}, 'How to match the game’s order'),
+        h(
+        'p',
         {},
         'Sort your in-game veteran list by ',
         h('strong', {}, 'Date acquired, descending'),
@@ -275,13 +308,6 @@ export function mountVeterans(
           'ones go on top, and a batch added with “Save & add another” keeps the order you entered it in, so ' +
           'add them from the top of the game’s list. If one ends up out of place, click it and move it.',
       ),
-      h(
-        'p',
-        { class: 'muted' },
-        h('span', { class: 'grid-legend', 'aria-hidden': 'true' }),
-        ' Red: shown in the Veterans tab, not hidden by your filters. ',
-        h('span', { class: 'grid-legend grid-legend-tt', 'aria-hidden': 'true' }),
-        ' Grey: TT team, locked from deletion. Click an icon to see the veteran.',
       ),
     )
     if (!veterans.length) {
@@ -501,10 +527,10 @@ export function mountVeterans(
       h(
         'tbody',
         {},
-        ...rows.map(({ t, a }) =>
+        ...rows.map(({ t, a }, i) =>
           h(
             'tr',
-            {},
+            { class: i === 0 && a ? 'is-best' : null },
             h('th', { scope: 'row' }, h('span', { class: 'with-portrait' }, portrait(t), characterLabel(catalog, t))),
             ...(a
               ? [
@@ -585,9 +611,7 @@ export function mountVeterans(
     return { added, updated }
   }
 
-  render()
-  options.onFiltersChange?.(filters.filter((f) => f.active).length)
-  return {
+  const api = {
     openForm: () => {
       // One batch per opening of the form: the first veteran goes on top, and each one saved with
       // "Save & add another" goes right below the previous, so copying the game's newest-first
@@ -603,6 +627,9 @@ export function mountVeterans(
     openTargets,
     openFilters,
   }
+  render()
+  options.onFiltersChange?.(filters.filter((f) => f.active).length)
+  return api
 }
 
 /** Stars per spark type summed over the veteran and its parents, highest first. */
@@ -648,5 +675,10 @@ function sparkChip(color: string, kind: string, name: string, stars: Stars, extr
 }
 
 function miniChip(color: string, name: string, stars: number) {
-  return h('span', { class: `mini-chip spark-${color}` }, `${name} ${stars}★`)
+  return h(
+    'span',
+    { class: `mini-chip spark-${color}`, 'aria-label': `${name} ${stars} stars` },
+    `${name} ${stars}`,
+    h('span', { class: 'star-icon on', 'aria-hidden': 'true' }),
+  )
 }

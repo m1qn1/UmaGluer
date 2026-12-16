@@ -5,14 +5,14 @@ import { mountVeterans } from './veterans/view.ts'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 
-const importButton = h('button', { type: 'button', class: 'btn-ghost topbar-start', disabled: true }, 'Import from JSON')
+const importButton = h('button', { type: 'button', class: 'btn-ghost', disabled: true }, 'Import JSON')
 const addButton = h('button', { type: 'button', class: 'btn-primary', disabled: true }, '+ Add veteran')
-const targetsButton = h('button', { type: 'button', class: 'btn-ghost', disabled: true }, 'Target trainees')
+const targetsButton = h('button', { type: 'button', class: 'btn-tool', disabled: true }, 'Targets')
 const filterCount = h('span', { class: 'badge', hidden: true })
-const filtersButton = h('button', { type: 'button', class: 'btn-ghost', disabled: true }, 'Filters ', filterCount)
+const filtersButton = h('button', { type: 'button', class: 'btn-tool', disabled: true }, 'Filters ', filterCount)
 const feedbackLink = h(
   'a',
-  { class: 'btn-ghost', href: 'https://github.com/m1qn1/UmaGluer/issues', target: '_blank', rel: 'noopener noreferrer' },
+  { class: 'footer-link', href: 'https://github.com/m1qn1/UmaGluer/issues', target: '_blank', rel: 'noopener noreferrer' },
   'Report a bug / suggest a feature',
 )
 const listPane = h('aside', { class: 'list-pane', 'aria-label': 'Veterans' }, h('p', { class: 'empty' }, 'Loading game data…'))
@@ -50,10 +50,29 @@ tabs.forEach(({ tab }, i) => {
 })
 selectTab(0)
 
+const brand = h(
+  'div',
+  { class: 'brand' },
+  h('img', { class: 'brand-logo', src: `${import.meta.env.BASE_URL}favicon.svg`, alt: '', width: 36, height: 36 }),
+  h('span', { class: 'brand-text' }, h('span', { class: 'brand-name' }, 'UmaGluer'), h('span', { class: 'brand-sub' }, 'Veteran manager')),
+)
+
+// Header: brand, then the view tabs, then tools (filters, targets) and the ways to add veterans.
 app.replaceChildren(
-  h('header', { class: 'topbar' }, importButton, feedbackLink, filtersButton, targetsButton, addButton),
-  h('nav', { class: 'tabs', role: 'tablist', 'aria-label': 'Views' }, ...tabs.map((t) => t.tab)),
+  h(
+    'header',
+    { class: 'topbar' },
+    brand,
+    h('nav', { class: 'tabs', role: 'tablist', 'aria-label': 'Views' }, ...tabs.map((t) => t.tab)),
+    h(
+      'div',
+      { class: 'topbar-actions' },
+      h('div', { class: 'action-group', role: 'group', 'aria-label': 'View tools' }, filtersButton, targetsButton),
+      h('div', { class: 'action-group', role: 'group', 'aria-label': 'Add veterans' }, importButton, addButton),
+    ),
+  ),
   ...tabs.map((t) => t.panel),
+  h('footer', { class: 'app-footer' }, feedbackLink),
 )
 
 loadCatalog()

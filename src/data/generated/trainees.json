@@ -8049,6 +8049,78 @@
     }
   },
   {
+    "id": 108501,
+    "characterId": 1085,
+    "name": "Daiichi Ruby",
+    "title": "[Opulent Gem]",
+    "rarity": 3,
+    "releaseDate": "2026-12-14",
+    "baseStats": {
+      "speed": 99,
+      "stamina": 67,
+      "power": 108,
+      "guts": 83,
+      "wit": 93
+    },
+    "maxStats": {
+      "speed": 121,
+      "stamina": 82,
+      "power": 132,
+      "guts": 101,
+      "wit": 114
+    },
+    "growth": {
+      "speed": 0,
+      "stamina": 0,
+      "power": 20,
+      "guts": 0,
+      "wit": 10
+    },
+    "aptitudes": {
+      "surface": {
+        "turf": "A",
+        "dirt": "G"
+      },
+      "distance": {
+        "short": "A",
+        "mile": "A",
+        "medium": "C",
+        "long": "G"
+      },
+      "strategy": {
+        "front": "E",
+        "pace": "B",
+        "late": "A",
+        "end": "A"
+      }
+    },
+    "skills": {
+      "unique": [
+        100851
+      ],
+      "innate": [
+        202542,
+        200502,
+        202402
+      ],
+      "awakening": [
+        201392,
+        202541,
+        200851,
+        202401
+      ],
+      "event": [
+        201641,
+        202112,
+        200972,
+        201042,
+        200612,
+        201382,
+        200962
+      ]
+    }
+  },
+  {
     "id": 108701,
     "characterId": 1087,
     "name": "Aston Machan",

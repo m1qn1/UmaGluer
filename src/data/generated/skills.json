@@ -1711,6 +1711,25 @@
     }
   },
   {
+    "id": 100851,
+    "name": "Ever Supreme",
+    "description": "If the skill user ran calmly, moderately surge ahead and very slightly intimidate the first 4 runners when positioned toward the back at the start of late-race.",
+    "rarity": 5,
+    "cost": null,
+    "iconId": 20013,
+    "tags": [
+      "dbf",
+      "nac"
+    ],
+    "inherited": {
+      "id": 900851,
+      "name": "Ever Supreme",
+      "description": "If the skill user ran calmly, very slightly surge ahead and very minimally intimidate the first 4 runners when positioned toward the back at the start of late-race.",
+      "rarity": 1,
+      "cost": 200
+    }
+  },
+  {
     "id": 100871,
     "name": "Silent Letter",
     "description": "Increase ability to break out of the pack with a strong desire to linger in fans' hearts when pressured toward the front with 400m or less remaining.",
@@ -8571,6 +8590,34 @@
     "inherited": null
   },
   {
+    "id": 202541,
+    "name": "Vying for the Throne",
+    "description": "When positioned midpack or further back on the final corner, slightly decrease the velocity of 3 runners ahead and 3 behind. Increase skill user's velocity. (Late Surger)",
+    "rarity": 2,
+    "cost": 190,
+    "iconId": 20012,
+    "tags": [
+      "dbf",
+      "btw",
+      "f_c"
+    ],
+    "inherited": null
+  },
+  {
+    "id": 202542,
+    "name": "Creeping Pressure",
+    "description": "When positioned midpack or further back on the final corner, minimally decrease the velocity of 3 runners ahead and 3 behind. Slightly increase skill user's velocity. (Late Surger)",
+    "rarity": 1,
+    "cost": 190,
+    "iconId": 20011,
+    "tags": [
+      "dbf",
+      "btw",
+      "f_c"
+    ],
+    "inherited": null
+  },
+  {
     "id": 202551,
     "name": "Divine Speed",
     "description": "Surge ahead and slightly recover endurance sometime during the second half of the race.",
@@ -8591,6 +8638,19 @@
     "iconId": 20011,
     "tags": [
       "nac"
+    ],
+    "inherited": null
+  },
+  {
+    "id": 202571,
+    "name": "Miracle for My Future",
+    "description": "Increase acceleration late-race to pull off a miracle. (Sprint)",
+    "rarity": 2,
+    "cost": null,
+    "iconId": 20042,
+    "tags": [
+      "sho",
+      "l_2"
     ],
     "inherited": null
   },
@@ -12202,6 +12262,36 @@
     "tags": [
       "ldr",
       "l_1"
+    ],
+    "inherited": null
+  },
+  {
+    "id": 108501111,
+    "name": "Ever Graceful",
+    "description": "When positioned midpack or further back on the final corner, slightly decrease the velocity of 3 runners ahead and 3 behind. Greatly increase own velocity. (Late Surger)",
+    "rarity": 6,
+    "cost": null,
+    "iconId": 20016,
+    "tags": [
+      "dbf",
+      "btw",
+      "f_c"
+    ],
+    "inherited": null
+  },
+  {
+    "id": 108501211,
+    "name": "Always the Most Brilliant",
+    "description": "Increase acceleration and slightly intimidate runners ahead when trying to pass from toward the back late-race. (Sprint/Mile)",
+    "rarity": 6,
+    "cost": null,
+    "iconId": 20046,
+    "tags": [
+      "dbf",
+      "sho",
+      "l_2",
+      "l_3",
+      "mil"
     ],
     "inherited": null
   },

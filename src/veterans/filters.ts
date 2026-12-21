@@ -35,3 +35,37 @@ export function saveFilters(filters: VeteranFilter[]): boolean {
     return false
   }
 }
+
+/** The file name both UmaGluer and UmaOverGlued suggest for exported filters. */
+export const FILTERS_FILE_NAME = 'umagluer-filters.json'
+
+/** The filters as a file: the same JSON array kept in storage, which UmaOverGlued imports too. */
+export function exportFiltersJson(filters: VeteranFilter[]): string {
+  return JSON.stringify(filters, null, 2)
+}
+
+/**
+ * Adds imported filters (UmaGluer's or UmaOverGlued's export) to `mine`. One with the id of a
+ * filter already here replaces it, so re-importing an edited set updates it instead of doubling
+ * it. Unreadable entries are dropped, as when loading.
+ */
+export function mergeFilters(
+  mine: VeteranFilter[],
+  text: string,
+): { next: VeteranFilter[]; added: number; replaced: number } {
+  const incoming = parseFilters(text)
+  const next = [...mine]
+  let added = 0
+  let replaced = 0
+  for (const f of incoming) {
+    const i = next.findIndex((m) => m.id === f.id)
+    if (i >= 0) {
+      next[i] = f
+      replaced++
+    } else {
+      next.push(f)
+      added++
+    }
+  }
+  return { next, added, replaced }
+}

@@ -5,9 +5,12 @@ import { h, uid } from '../ui/dom.ts'
 import { starPicker } from '../ui/stars.ts'
 import { type Catalog, scenarioName } from './catalog.ts'
 import {
+  exportFiltersJson,
   type FilterCondition,
+  FILTERS_FILE_NAME,
   type FilterScope,
   MAX_STARS,
+  mergeFilters,
   type SparkCondition,
   type VeteranFilter,
 } from './filters.ts'
@@ -24,10 +27,72 @@ export function openFiltersDialog(
   const dialog = h('dialog', { class: 'modal', 'aria-labelledby': titleId })
   const list = h('ul', { class: 'filter-list' })
   const error = h('p', { class: 'form-error', role: 'alert' })
+  // Result of an import or export.
+  const status = h('p', { class: 'form-note form-note-ok', role: 'status', hidden: true })
+  const showStatus = (text: string, ok = true) => {
+    status.textContent = text
+    status.classList.toggle('form-note-ok', ok)
+    status.hidden = false
+  }
+
+  const exportButton = h(
+    'button',
+    {
+      type: 'button',
+      class: 'btn-ghost btn-small',
+      title: 'Save your filters as a file, to import in UmaOverGlued or another browser',
+      onclick: exportFilters,
+    },
+    'Export',
+  )
+  const importFile = h('input', {
+    type: 'file',
+    accept: '.json,application/json',
+    hidden: true,
+    onchange: () => void importFilters(),
+  })
+  const importButton = h(
+    'button',
+    {
+      type: 'button',
+      class: 'btn-ghost btn-small',
+      title: 'Add filters exported from UmaGluer or UmaOverGlued',
+      onclick: () => importFile.click(),
+    },
+    'Import',
+  )
 
   const set = (next: VeteranFilter[]) => {
     filters = next
     onChange(filters)
+    exportButton.disabled = filters.length === 0
+  }
+  exportButton.disabled = filters.length === 0
+
+  function exportFilters() {
+    const url = URL.createObjectURL(new Blob([exportFiltersJson(filters)], { type: 'application/json' }))
+    const link = h('a', { href: url, download: FILTERS_FILE_NAME })
+    document.body.append(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    showStatus(`Exported ${filters.length} filter${filters.length === 1 ? '' : 's'} to ${FILTERS_FILE_NAME}.`)
+  }
+
+  async function importFilters() {
+    const picked = importFile.files?.[0]
+    importFile.value = ''
+    if (!picked) return
+    const { next, added, replaced } = mergeFilters(filters, await picked.text())
+    if (!added && !replaced) {
+      showStatus(`No filters could be read from ${picked.name}.`, false)
+      return
+    }
+    set(next)
+    renderList()
+    showStatus(
+      `Imported from ${picked.name}: ${added} new` + (replaced ? `, ${replaced} updated (same filter).` : '.'),
+    )
   }
 
   function renderList() {
@@ -109,7 +174,14 @@ export function openFiltersDialog(
         'header',
         { class: 'modal-header' },
         h('h2', { id: titleId }, 'Filters'),
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => dialog.close() }, '×'),
+        h(
+          'div',
+          { class: 'modal-header-actions' },
+          importButton,
+          exportButton,
+          importFile,
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => dialog.close() }, '×'),
+        ),
       ),
       h(
         'div',
@@ -135,6 +207,7 @@ export function openFiltersDialog(
               'several things at once, put them in the same filter.',
           ),
           list,
+          status,
         ),
         h('section', { class: 'form-section' }, h('h3', { class: 'section-title' }, 'New filter'), builderSlot),
       ),

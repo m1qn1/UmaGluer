@@ -4,15 +4,16 @@
 import { h, uid } from '../ui/dom.ts'
 import { portrait } from '../ui/portrait.ts'
 import { starDisplay } from '../ui/stars.ts'
-import { g1Bonus, SHARED_G1_POINTS, targetAffinities, targetAffinity } from './affinity.ts'
+import { g1Bonus, type ListAffinity, sharedG1Points } from '@m1qn1/uma-core'
 import { type Catalog, characterLabel, characterOf, traineeText, whiteSparkName } from './catalog.ts'
-import { type FilterContext, isHidden, loadFilters, saveFilters } from './filters.ts'
+import { loadFilters, saveFilters } from './filters.ts'
 import { openFiltersDialog } from './filters-dialog.ts'
 import { openVeteranForm } from './form.ts'
 import { type ImportOutcome, openImportDialog } from './import-dialog.ts'
 import {
   BLUE_SPARKS,
   blueLabel,
+  type ImportedVeteran,
   loadTargets,
   loadVeterans,
   type ParentVeteran,
@@ -27,7 +28,6 @@ import {
   type Veteran,
 } from './model.ts'
 import { openTargetsDialog } from './targets.ts'
-import type { ImportedVeteran } from './umadump.ts'
 
 export interface VeteransOptions {
   /** Called with the number of active filters on mount and whenever filters change. */
@@ -52,12 +52,6 @@ export function mountVeterans(
   let selectedId: string | null = veterans[0]?.id ?? null
   let saveFailed = false
   const charOf = (traineeId: number) => characterOf(catalog, traineeId)
-  const filterContext: FilterContext = {
-    // The same score the list shows: best over the targets, or the G1 bonus alone.
-    affinity: (v, includeTargets) =>
-      (includeTargets ? targetAffinities(catalog.affinity, charOf, v, targets)[0]?.total : undefined) ??
-      g1Bonus(v).total,
-  }
   /** Veterans not hidden by the active filters. */
   let visible: Veteran[] = []
   /** The veteran profile opened from the grid, if any. */
@@ -77,7 +71,9 @@ export function mountVeterans(
   }
 
   function render() {
-    visible = veterans.filter((v) => !isHidden(v, filters, filterContext))
+    // Affinity conditions use the score the list shows: best over the targets, or the G1 bonus alone.
+    const hidden = catalog.core.hiddenFlags(veterans, filters, targets)
+    visible = veterans.filter((_, i) => !hidden[i])
     // Hidden veterans can't stay selected; fall back to the first one still listed.
     if (!visible.some((v) => v.id === selectedId)) selectedId = visible[0]?.id ?? null
     renderList()
@@ -156,12 +152,13 @@ export function mountVeterans(
       )
       return
     }
+    const affinities = catalog.core.listAffinities(visible, targets)
     listPane.replaceChildren(
       header,
       h(
         'ul',
         { class: 'vet-list' },
-        ...visible.map((v) => {
+        ...visible.map((v, i) => {
           const t = traineeText(catalog, v.traineeId)
           return h(
             'li',
@@ -194,7 +191,7 @@ export function mountVeterans(
                 ...sparkTotals(v, (p) => p.blue, BLUE_SPARKS).map((t) => miniChip('blue', t.label, t.stars)),
                 ...sparkTotals(v, (p) => p.pink, PINK_SPARKS).map((t) => miniChip('pink', t.label, t.stars)),
               ),
-              listAffinity(v),
+              listAffinity(affinities[i]),
             ),
           )
         }),
@@ -456,8 +453,7 @@ export function mountVeterans(
   }
 
   /** Best score over the targets, or the G1 bonus alone when there are none. */
-  function listAffinity(v: Veteran) {
-    const best = targetAffinities(catalog.affinity, charOf, v, targets)[0]
+  function listAffinity({ best, g1 }: ListAffinity) {
     if (best) {
       return h(
         'span',
@@ -471,7 +467,7 @@ export function mountVeterans(
     return h(
       'span',
       { class: 'vet-affinity' },
-      h('span', { class: 'affinity-score' }, `+${g1Bonus(v).total}`),
+      h('span', { class: 'affinity-score' }, `+${g1}`),
       h('span', { class: 'muted' }, ' G1 affinity'),
     )
   }
@@ -479,8 +475,9 @@ export function mountVeterans(
   function affinityDetail(v: Veteran) {
     const bonus = g1Bonus(v)
     const g1Rows = bonus.parents.map((p, i) => {
-      const who = p
-        ? [portrait(charOf(p.parent.traineeId), 'xs'), ` ${traineeText(catalog, p.parent.traineeId).name}`]
+      const parent = v.parents[i]
+      const who = parent
+        ? [portrait(charOf(parent.traineeId), 'xs'), ` ${traineeText(catalog, parent.traineeId).name}`]
         : ['not set']
       const shared = p?.shared.length ? p.shared.join(', ') : 'no shared G1 wins'
       return h('li', {}, `Parent ${i + 1} (`, ...who, '): ', h('span', { class: 'muted' }, shared), ` +${p?.points ?? 0}`)
@@ -489,7 +486,7 @@ export function mountVeterans(
     const g1Part = h(
       'div',
       { class: 'affinity-g1' },
-      h('p', {}, 'G1 bonus ', h('strong', {}, `+${bonus.total}`), h('span', { class: 'muted small' }, ` (${SHARED_G1_POINTS} per G1 won by both the veteran and a parent)`)),
+      h('p', {}, 'G1 bonus ', h('strong', {}, `+${bonus.total}`), h('span', { class: 'muted small' }, ` (${sharedG1Points()} per G1 won by both the veteran and a parent)`)),
       h('ul', { class: 'affinity-g1-list small' }, ...g1Rows),
     )
 
@@ -505,7 +502,7 @@ export function mountVeterans(
     }
 
     const rows = targets
-      .map((t) => ({ t, a: targetAffinity(catalog.affinity, charOf, v, t) }))
+      .map((t) => ({ t, a: catalog.core.targetAffinity(v, t) }))
       .sort((x, y) => (y.a?.total ?? -1) - (x.a?.total ?? -1))
     const table = h(
       'table',

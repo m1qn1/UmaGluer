@@ -1,30 +1,26 @@
 # UmaGluer
 
-## Game data
+## Shared logic and game data
 
-`src/data/generated/` holds global-server trainees, skills, G1 races, affinity groups and the spark
-ids used by umadump exports, pulled from [GameTora](https://gametora.com/umamusume). Don't edit these
-files by hand.
+The umadump import, the filters, affinity and the global-server game data come from
+[`@m1qn1/uma-core`](https://github.com/m1qn1/uma-core), a Rust library compiled to WebAssembly.
+[UmaOverGlued](https://github.com/m1qn1/UmaOverGlued) uses the same crate, so a change to a filter
+rule or to the import is made once, in uma-core, and both apps get it with the next version.
 
-- **Automatic:** `.github/workflows/sync-data.yml` runs daily. When the global data changed it
-  opens or updates one PR (`bot/gametora-sync`); merging it deploys the site.
-- **Manual:** `npm run sync:data`, or *Actions → Sync game data → Run workflow*.
-- **In the app:** import loaders from `src/data/index.ts` (`loadTrainees`, `loadSkills`,
-  `loadG1Races`, `loadAffinityGroups`, …). Types are in `src/data/types.ts`.
-
-The sync script (`scripts/sync-gametora.ts`) fails instead of opening a PR if a dataset looks
-broken or shrinks by more than 10%. Set `ALLOW_SHRINK=1` to accept an expected drop. A new
-racetrack shows up as `Track <id>` with a warning; add its name to `TRACK_NAMES`.
-
-### umadump import
-
-*Import from JSON* reads the veteran list exported by
-[Werseter/umadump](https://github.com/Werseter/umadump) (`trained_chara_data.json`) or
-[rockisch/umadump](https://github.com/rockisch/umadump) (`data.json`); the parser is
-`src/veterans/umadump.ts`. Sparks are decoded with `spark-factors.json` (from GameTora's factor list).
-G1 wins come from the veterans' win saddles via `win-saddles.json`, which the sync builds from the
-`G1_SADDLES` table in the sync script, since GameTora doesn't publish saddles. When the game adds a G1
-saddle, add it there; until then, that win is left out of imports.
+- **In the app:** `catalog.core` (an `UmaCore`, built in `src/veterans/catalog.ts`) reads umadump
+  exports (`readUmadump`) and scores veterans (`hiddenFlags`, `listAffinities`, `targetAffinity`);
+  `parseFilters` / `parseTargets` read the stored filters and targets. The types (`VeteranFilter`,
+  `ParentVeteran`, …) are generated from the Rust code and re-exported by `src/veterans/model.ts`
+  and `filters.ts`.
+- **Game data:** the loaders in `src/data/index.ts` (`loadTrainees`, `loadSkills`, `loadG1Races`, …)
+  read `@m1qn1/uma-core/data/*.json`; types are in `@m1qn1/uma-core/types`. uma-core syncs the data
+  from [GameTora](https://gametora.com/umamusume) daily; get new data by bumping the package
+  (`npm install @m1qn1/uma-core@<version>`).
+- **Portraits** stay here, in `public/portraits/`. `.github/workflows/sync-portraits.yml` runs daily
+  and opens or updates one PR (`bot/portraits-sync`) when a character in the current data has no
+  portrait yet. Manual: `npm run sync:portraits`.
+- **Trying a local uma-core change:** in uma-core run `scripts/build-npm.sh`, then here
+  `npm install --no-save --install-links ../path/to/uma-core/npm/dist` (`npm ci` goes back to the published version).
 
 Veterans are kept newest first, matching the game's *Date acquired, descending* sort that the
 *List view* tab mirrors. Imports are dated by the record's `create_time` (read as UTC when it has no

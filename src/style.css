@@ -966,6 +966,18 @@ a.btn-ghost:hover {
   color: var(--green-700);
 }
 
+.modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-header-actions button:disabled {
+  /* Stays readable on the green bar */
+  filter: none;
+  opacity: 0.6;
+}
+
 /* Footer buttons are centered like the game's dialogs */
 .modal-footer {
   justify-content: center;

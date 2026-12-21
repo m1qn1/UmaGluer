@@ -2,7 +2,7 @@
 
 import { h, uid } from '../ui/dom.ts'
 import type { Catalog } from './catalog.ts'
-import { type ImportedVeteran, readUmadump } from './umadump.ts'
+import type { ImportedVeteran } from './model.ts'
 
 export interface ImportOutcome {
   added: number
@@ -50,7 +50,8 @@ export function openImportDialog(catalog: Catalog, onImport: (veterans: Imported
       } catch {
         throw new Error(`${picked.name} is not a valid JSON file.`)
       }
-      const result = await readUmadump(json, catalog)
+      // Werseter/umadump's trained_chara_data.json or rockisch/umadump's data.json.
+      const result = catalog.core.readUmadump(json)
       if (!result.veterans.length) throw new Error('No veterans could be read from this file.')
       showResult(picked.name, onImport(result.veterans), result.skipped)
     } catch (err) {

@@ -1,6 +1,18 @@
-// Veteran umamusume records created in the app and kept in browser storage.
+// Veteran umamusume records created in the app and kept in browser storage. The spark shapes
+// are defined by @m1qn1/uma-core, which reads them for import, filters and affinity.
 
-export type Stars = 1 | 2 | 3
+import { parseTargets } from '@m1qn1/uma-core'
+import type { BlueSpark, ImportedVeteran, ParentVeteran, PinkSpark, WhiteSpark } from '@m1qn1/uma-core'
+
+export type {
+  BlueSpark,
+  ImportedVeteran,
+  ParentVeteran,
+  PinkSpark,
+  Stars,
+  TypedSpark,
+  WhiteSpark,
+} from '@m1qn1/uma-core'
 
 export const BLUE_SPARKS = [
   { value: 'speed', label: 'Speed' },
@@ -8,7 +20,7 @@ export const BLUE_SPARKS = [
   { value: 'power', label: 'Power' },
   { value: 'guts', label: 'Guts' },
   { value: 'wit', label: 'Wit' },
-] as const
+] as const satisfies readonly { value: BlueSpark; label: string }[]
 
 export const PINK_SPARKS = [
   { value: 'turf', label: 'Turf' },
@@ -21,51 +33,16 @@ export const PINK_SPARKS = [
   { value: 'pace', label: 'Pace' },
   { value: 'late', label: 'Late' },
   { value: 'end', label: 'End' },
-] as const
-
-export type BlueSpark = (typeof BLUE_SPARKS)[number]['value']
-export type PinkSpark = (typeof PINK_SPARKS)[number]['value']
-
-export interface TypedSpark<T extends string> {
-  type: T
-  stars: Stars
-}
-
-export type WhiteSpark =
-  | { kind: 'skill'; skillId: number; stars: Stars }
-  /** G1 race, keyed by name (variants of one race share it). */
-  | { kind: 'race'; race: string; stars: Stars }
-  /** Scenario spark, keyed by the game's factor group id (e.g. 30001 = URA Finale). */
-  | { kind: 'scenario'; scenarioId: number; stars: Stars }
+] as const satisfies readonly { value: PinkSpark; label: string }[]
 
 /**
- * One umamusume's sparks: the green spark is the trainee's unique skill, so only its stars
- * are stored. Each white spark appears at most once per umamusume, but the veteran and its
- * parents can each carry the same one. When the veteran is used for breeding, its own white
- * sparks are the main-parent sparks and its parents' are grandparent sparks.
+ * A veteran in the list: imported from a game export (`importKey`, `acquiredAt`) or added by
+ * hand. When it is used for breeding, its own white sparks are the main-parent sparks and its
+ * parents' are grandparent sparks.
  */
-export interface ParentVeteran {
-  traineeId: number
-  greenStars: Stars
-  blue: TypedSpark<BlueSpark>
-  pink: TypedSpark<PinkSpark>
-  white: WhiteSpark[]
-  /**
-   * G1 races this umamusume won (keyed by name, like race sparks). Unrelated to race
-   * sparks: shared wins between a parent and grandparent raise affinity.
-   */
-  g1Wins: string[]
-}
-
-/** The veteran and both parents are always different characters. */
-export interface Veteran extends ParentVeteran {
+export interface Veteran extends ImportedVeteran {
   id: string
   createdAt: string
-  parents: [ParentVeteran | null, ParentVeteran | null]
-  /** Identifies a veteran imported from a game export, so importing it again updates it. */
-  importKey?: string
-  /** When the game says the veteran was acquired (ISO date); only imported veterans have it. */
-  acquiredAt?: string
   /** Kept for Team Trials: shown greyed out and can't be deleted until the flag is removed. */
   ttTeam?: boolean
   /**
@@ -184,9 +161,9 @@ const TARGETS_KEY = 'umagluer.targets'
 /** Character ids the user usually trains; affinity is scored against them. */
 export function loadTargets(): number[] {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(TARGETS_KEY) ?? '[]')
-    return Array.isArray(parsed) ? [...new Set(parsed.filter((n): n is number => Number.isInteger(n)))] : []
+    return parseTargets(localStorage.getItem(TARGETS_KEY) ?? '[]')
   } catch {
+    // Storage blocked.
     return []
   }
 }

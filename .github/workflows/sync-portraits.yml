@@ -1,0 +1,56 @@
+name: Sync portraits
+
+# Downloads GameTora's portrait of every character in the @m1qn1/uma-core game data that
+# public/portraits/ doesn't have yet, once a day, and opens (or updates) a single pull request
+# when it added any. The game data itself is synced in the uma-core repo; new characters show
+# up here after bumping @m1qn1/uma-core.
+#
+# PRs opened with the default GITHUB_TOKEN don't trigger other workflows. To get
+# checks / auto-merge on them, add a fine-grained PAT (contents + pull requests:
+# read & write on this repo) as the DATA_SYNC_TOKEN secret.
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-portraits
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - run: npm ci
+
+      - name: Download new portraits
+        run: node scripts/sync-portraits.ts
+        env:
+          SYNC_USER_AGENT: umagluer
+
+      - uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ secrets.DATA_SYNC_TOKEN || github.token }}
+          branch: bot/portraits-sync
+          delete-branch: true
+          add-paths: |
+            public/portraits/**
+          commit-message: 'chore(data): add character portraits from GameTora'
+          title: 'chore(data): add character portraits from GameTora'
+          body: |
+            New character portraits in `public/portraits/` from [GameTora](https://gametora.com/umamusume), for characters in the current `@m1qn1/uma-core` game data.
+
+            Merge to deploy.
+            Warnings, if any, are in the workflow run summary.

@@ -1,15 +1,18 @@
-// Game data the veteran UI needs, loaded once and indexed.
+// Game data the veteran UI needs, loaded once and indexed, and the shared veteran logic
+// (umadump import, filters, affinity) from @m1qn1/uma-core.
 
+import initUmaCore, { UmaCore } from '@m1qn1/uma-core'
 import {
   loadAffinityGroups,
   loadG1Races,
+  loadMeta,
   loadReleasedTrainees,
   loadSkills,
   loadSparkFactors,
   loadTrainees,
+  loadWinSaddles,
 } from '../data/index.ts'
 import type { Skill, Trainee } from '../data/index.ts'
-import { type AffinityIndex, buildAffinityIndex } from './affinity.ts'
 import type { WhiteSpark } from './model.ts'
 
 export interface RaceOption {
@@ -46,17 +49,22 @@ export interface Catalog {
   /** Characters with a released trainee, by name. */
   characters: CharacterOption[]
   characterName: Map<number, string>
-  affinity: AffinityIndex
+  /** umadump import, filters and affinity, over the same game data. */
+  core: UmaCore
 }
 
 export async function loadCatalog(): Promise<Catalog> {
-  const [released, all, skills, races, affinityGroups, sparkFactors] = await Promise.all([
+  const [released, all, skills, races, affinityGroups, sparkFactors, winSaddles, meta] = await Promise.all([
     loadReleasedTrainees(),
     loadTrainees(),
     loadSkills(),
     loadG1Races(),
     loadAffinityGroups(),
     loadSparkFactors(),
+    loadWinSaddles(),
+    loadMeta(),
+    // Fetches and compiles the .wasm next to the module.
+    initUmaCore(),
   ])
 
   // g1-races.json is already in career order; Map keeps first-seen order.
@@ -84,7 +92,7 @@ export async function loadCatalog(): Promise<Catalog> {
     scenarios: sparkFactors.scenarios.map((s) => ({ id: s.group, name: s.name })),
     characters: characters.sort((a, b) => a.name.localeCompare(b.name)),
     characterName,
-    affinity: buildAffinityIndex(affinityGroups),
+    core: new UmaCore({ trainees: all, affinity: affinityGroups, sparkFactors, winSaddles, meta }),
   }
 }
 

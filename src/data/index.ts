@@ -1,17 +1,17 @@
-// Loads the global-server data produced by scripts/sync-gametora.ts.
+// Loads the global-server game data from @m1qn1/uma-core (synced from GameTora there).
 // `?url` makes Vite emit each JSON as a separate content-hashed file, so it is
 // fetched only when needed and browsers re-download it only after a data update.
 
-import metaUrl from './generated/meta.json?url'
-import traineesUrl from './generated/trainees.json?url'
-import skillsUrl from './generated/skills.json?url'
-import g1RacesUrl from './generated/g1-races.json?url'
-import affinityUrl from './generated/affinity.json?url'
-import sparkFactorsUrl from './generated/spark-factors.json?url'
-import winSaddlesUrl from './generated/win-saddles.json?url'
-import type { AffinityGroup, DataMeta, G1Race, Skill, SparkFactors, Trainee, WinSaddle } from './types.ts'
+import metaUrl from '@m1qn1/uma-core/data/meta.json?url'
+import traineesUrl from '@m1qn1/uma-core/data/trainees.json?url'
+import skillsUrl from '@m1qn1/uma-core/data/skills.json?url'
+import g1RacesUrl from '@m1qn1/uma-core/data/g1-races.json?url'
+import affinityUrl from '@m1qn1/uma-core/data/affinity.json?url'
+import sparkFactorsUrl from '@m1qn1/uma-core/data/spark-factors.json?url'
+import winSaddlesUrl from '@m1qn1/uma-core/data/win-saddles.json?url'
+import type { AffinityGroup, DataMeta, G1Race, Skill, SparkFactors, Trainee, WinSaddle } from '@m1qn1/uma-core/types'
 
-export type * from './types.ts'
+export type * from '@m1qn1/uma-core/types'
 
 const cache = new Map<string, Promise<unknown>>()
 
